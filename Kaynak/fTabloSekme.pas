@@ -69,6 +69,7 @@ type
     miGit: TMenuItem;
     miKullananlar: TMenuItem;
     miOzet: TMenuItem;
+    miInsertKopyala: TMenuItem;
     dsKolonlar: TDataSource;
     dsVeri: TDataSource;
     dsIndeksler: TDataSource;
@@ -103,6 +104,7 @@ type
     procedure miGitClick(Sender: TObject);
     procedure miKullananlarClick(Sender: TObject);
     procedure miOzetClick(Sender: TObject);
+    procedure miInsertKopyalaClick(Sender: TObject);
   private
     FVeriGrid: TSonucGrid;
     { Nil degilse kayit duzeltme kipi acik (Asama 4d). }
@@ -431,6 +433,9 @@ begin
   end;
   miOzet.Caption := T('OZET_MENU');
   miOzet.Visible := FOzetAlan <> '';
+  { Satiri INSERT olarak kopyala: hucre ustunde, duzenleme kipi kapaliyken. }
+  miInsertKopyala.Caption := T('MENU_INSERT_KOPYALA');
+  miInsertKopyala.Visible := miKullananlar.Visible;
 end;
 
 { Kolon basligina sag tik "Kolon ozeti": filtreye uyan satirlarin sayisi, doluluk, en kucuk/en buyuk, sayi kolonunda
@@ -477,6 +482,43 @@ begin
   Yaz(Satir);
   if Assigned(SqlYaz) then
     SqlYaz([StringReplace(Sql, sLineBreak, ' ', [rfReplaceAll])]);
+end;
+
+{ Hucreye sag tik "Satiri INSERT olarak kopyala": secili satirlar (secim yoksa tiklanan satir) INSERT komutu olarak panoya.
+  Hesaplanan ve GENERATED ALWAYS kolonlar yazilmaz (deger verilemez); ikili BLOB yazilmaz, mesajda adi gecer. Hicbir sey calismaz. }
+procedure TTabloSekme.miInsertKopyalaClick(Sender: TObject);
+var
+  Bag: TAcikBaglanti;
+  Kolon: TKolonBilgisi;
+  Atlanacak: TStringList;
+  Sayi: Integer;
+  Ikili: string;
+begin
+  Bag := BaglantiAl;
+  if Bag = nil then
+    Exit;
+  Atlanacak := TStringList.Create;
+  try
+    try
+      for Kolon in KolonlariOku(Bag, TabloAdi) do
+        if (Kolon.Hesaplanan <> '') or (Kolon.Kimlik and Kolon.KimlikHep) then
+          Atlanacak.Add(Kolon.Ad);
+    except
+      on E: Exception do
+      begin
+        UyariGoster(HataMetniniCevir(E));
+        Exit;
+      end;
+    end;
+    Sayi := FVeriGrid.SecimiInsertKopyala(TabloAdi, Atlanacak, Ikili);
+  finally
+    Atlanacak.Free;
+  end;
+  if Sayi = 0 then
+    Exit;
+  Yaz(TF('MSG_INSERT_KOPYALANDI', [Sayi, TabloAdi]));
+  if Ikili <> '' then
+    Yaz(TF('MSG_INSERT_IKILI_ATLANDI', [Ikili]));
 end;
 
 { Tablonun kisitlari ilk ihtiyacta okunur; sag tik her seferinde sorgu calistirmasin. }

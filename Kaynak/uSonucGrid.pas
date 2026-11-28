@@ -17,7 +17,7 @@ unit uSonucGrid;
 interface
 
 uses
-  System.SysUtils, System.Classes, System.Types, System.Math, System.Variants, Data.DB,
+  System.SysUtils, System.Classes, System.Types, System.Math, System.Variants, System.Generics.Collections, Data.DB,
   Winapi.Windows, Vcl.Graphics, Vcl.Controls, Vcl.Forms, Vcl.Grids, Vcl.DBGrids,
   Vcl.Clipbrd,
   FireDAC.Stan.Option, FireDAC.Comp.DataSet,
@@ -56,6 +56,10 @@ type
     { Sag tik "Kolonu IN listesi olarak kopyala": kolonun YUKLENMIS satirlardaki degerleri, tekrarsiz,
       ('a', 'b') ya da (1, 2) bicimiyle panoya. NULL alinmaz, yeni satir cekilmez. Kopyalanan deger sayisi doner. }
     function KolonuInListesiKopyala(const AlanAdi: string): Integer;
+    { Tablo sekmesi sag tik "Satiri INSERT olarak kopyala": Ctrl+tikla secilen satirlar (secim yoksa aktif satir) birer
+      INSERT INTO "Tablo" (...) VALUES (...); satiri olarak panoya. Atlanacak (hesaplanan, GENERATED ALWAYS) ve ikili BLOB
+      kolonlari yazilmaz; ikili BLOB adlari AtlananIkili ile doner. Kopyalanan satir sayisi doner. }
+    function SecimiInsertKopyala(const Tablo: string; Atlanacak: TStrings; out AtlananIkili: string): Integer;
   end;
 
 { Degerler (zaten SQL degeri: 'metin' ya da 12) virgulle ayrilip parantez icine alinir. Bos listede ''. }
@@ -71,7 +75,7 @@ const
 implementation
 
 uses
-  uAktar;
+  uAktar, uSorgu;
 
 type
   { DefaultRowHeight korumalidir; satir yuksekligini ayarlamak icin tek amacli erisim. }
@@ -554,6 +558,95 @@ begin
   finally
     Degerler.Free;
     Gorulen.Free;
+  end;
+end;
+
+
+{ ---------- Tablo sekmesi sag tik: satiri INSERT olarak kopyala ---------- }
+
+function TSonucGrid.SecimiInsertKopyala(const Tablo: string; Atlanacak: TStrings; out AtlananIkili: string): Integer;
+var
+  Veri: TDataSet;
+  Yer: TBookmark;
+  Alanlar: TList<TField>;
+  Alan: TField;
+  Baslangic, Degerler, Metin: string;
+  i: Integer;
+
+  function SatirKomutu: string;
+  var
+    j: Integer;
+  begin
+    Degerler := '';
+    for j := 0 to Alanlar.Count - 1 do
+    begin
+      if j > 0 then
+        Degerler := Degerler + ', ';
+      Degerler := Degerler + AlanSqlDegeri(Alanlar[j]);
+    end;
+    Result := Baslangic + Degerler + ');' + #13#10;
+  end;
+
+begin
+  Result := 0;
+  AtlananIkili := '';
+  if (FGrid.DataSource = nil) or (FGrid.DataSource.DataSet = nil) or
+    not FGrid.DataSource.DataSet.Active or FGrid.DataSource.DataSet.IsEmpty then
+    Exit;
+  Veri := FGrid.DataSource.DataSet;
+  Alanlar := TList<TField>.Create;
+  try
+    { Kolonlar gridde gorunen sirayla; hesaplanan/GENERATED ALWAYS (Atlanacak) ve ikili BLOB yazilmaz. }
+    for i := 0 to FGrid.Columns.Count - 1 do
+    begin
+      Alan := FGrid.Columns[i].Field;
+      if (Alan = nil) or (Alan.FieldKind <> fkData) or (Atlanacak.IndexOf(Alan.FieldName) >= 0) then
+        Continue;
+      if AlanIkiliMi(Alan) then
+      begin
+        if AtlananIkili <> '' then
+          AtlananIkili := AtlananIkili + ', ';
+        AtlananIkili := AtlananIkili + Alan.FieldName;
+        Continue;
+      end;
+      Alanlar.Add(Alan);
+    end;
+    if Alanlar.Count = 0 then
+      Exit;
+    Baslangic := 'INSERT INTO ' + TirnakliAd(Tablo) + ' (';
+    for i := 0 to Alanlar.Count - 1 do
+    begin
+      if i > 0 then
+        Baslangic := Baslangic + ', ';
+      Baslangic := Baslangic + TirnakliAd(Alanlar[i].FieldName);
+    end;
+    Baslangic := Baslangic + ') VALUES (';
+    Metin := '';
+    if FGrid.SelectedRows.Count = 0 then
+    begin
+      Metin := SatirKomutu;
+      Result := 1;
+    end
+    else
+    begin
+      Veri.DisableControls;
+      Yer := Veri.GetBookmark;
+      try
+        for i := 0 to FGrid.SelectedRows.Count - 1 do
+        begin
+          Veri.GotoBookmark(FGrid.SelectedRows[i]);
+          Metin := Metin + SatirKomutu;
+        end;
+        Veri.GotoBookmark(Yer);
+      finally
+        Veri.FreeBookmark(Yer);
+        Veri.EnableControls;
+      end;
+      Result := FGrid.SelectedRows.Count;
+    end;
+    Clipboard.AsText := Metin;
+  finally
+    Alanlar.Free;
   end;
 end;
 

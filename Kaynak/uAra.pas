@@ -32,7 +32,19 @@ type
 { Yazi yeterince uzun degilse bos doner. Sinira ulasilirsa Kesildi True olur. Hata olursa istisna firlar. }
 function MetadataAra(Bag: TAcikBaglanti; const Yazi: string; KaynaktaDaAra: Boolean; out Kesildi: Boolean): TArray<TAramaSonucu>;
 
+{ Agac suzgeci: Metin'de Suzgec geciyor mu (buyuk kucuk harf fark etmez, bastaki/sondaki bosluk sayilmaz).
+  Bos suzgec her seye uyar. Firebird adlari ASCII oldugu icin "stok" yazinca STOK bulunur. }
+function AgacAdiUyar(const Metin, Suzgec: string): Boolean;
+
 implementation
+
+function AgacAdiUyar(const Metin, Suzgec: string): Boolean;
+var
+  Aranan: string;
+begin
+  Aranan := Trim(Suzgec);
+  Result := (Aranan = '') or (Pos(UpperCase(Aranan), UpperCase(Metin)) > 0);
+end;
 
 { Kaynak metninde yazinin gectigi ilk satir (kisaltilmis, sol bosluklari atilmis). }
 function EslesenSatir(const Kaynak, Yazi: string): string;

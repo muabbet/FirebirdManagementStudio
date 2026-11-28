@@ -9,7 +9,7 @@ program SonucGridTest;
 uses
   Winapi.Windows, System.SysUtils, System.Classes, System.Variants, Data.DB, Vcl.Forms, Vcl.DBGrids, Vcl.Clipbrd,
   FireDAC.Stan.Intf, FireDAC.Stan.Option, FireDAC.Comp.DataSet, FireDAC.Comp.Client,
-  uSonucGrid;
+  uSonucGrid, uAra;
 
 var
   Cikti: TStringList;
@@ -70,6 +70,19 @@ begin
   Result := Sonuc.KolonuInListesiKopyala(Alan);
 end;
 
+function InsertKopyala(Sonuc: TSonucGrid; const Tablo: string; Atlanacak: TStrings; out Ikili: string): Integer;
+var
+  i: Integer;
+begin
+  for i := 1 to DENEME do
+    try
+      Exit(Sonuc.SecimiInsertKopyala(Tablo, Atlanacak, Ikili));
+    except
+      Sleep(50);
+    end;
+  Result := Sonuc.SecimiInsertKopyala(Tablo, Atlanacak, Ikili);
+end;
+
 procedure Kopyala(Sonuc: TSonucGrid; Basliklarla: Boolean);
 var
   i: Integer;
@@ -102,6 +115,8 @@ var
   Sonuc: TSonucGrid;
   Liste: TStringList;
   Sayi: Integer;
+  Atla: TStringList;
+  Ikili: string;
 begin
   Liste := TStringList.Create;
   try
@@ -178,6 +193,37 @@ begin
       Cikti.Add('      pano: ' + StringReplace(Pano, #9, '<TAB>', [rfReplaceAll]));
     Kopyala(Sonuc, False);
     Kontrol('Basliksiz secili satir', Pano = '2'#9'O''Brien'#9#9#13#10);
+
+    { Satiri INSERT olarak kopyala: secili satir (2.), TARIH atlanacak, VERI ikili BLOB oldugu icin yazilmaz. }
+    Atla := TStringList.Create;
+    try
+      Atla.Add('tarih');
+      Sayi := InsertKopyala(Sonuc, 'MUSTERI', Atla, Ikili);
+      Kontrol('INSERT: secili 1 satir', Sayi = 1);
+      Kontrol('INSERT: komut metni', Pano = 'INSERT INTO "MUSTERI" ("ID", "AD") VALUES (2, ''O''''Brien'');'#13#10);
+      if Pano <> 'INSERT INTO "MUSTERI" ("ID", "AD") VALUES (2, ''O''''Brien'');'#13#10 then
+        Cikti.Add('      pano: ' + Pano);
+      Kontrol('INSERT: ikili BLOB adi doner', Ikili = 'VERI');
+      Atla.Clear;
+      Grid.SelectedRows.Clear;
+      Tablo.RecNo := 4;
+      Sayi := InsertKopyala(Sonuc, 'MUSTERI', Atla, Ikili);
+      Kontrol('INSERT: secim yoksa aktif satir, NULL ve tarih', (Sayi = 1) and
+        (Pano = 'INSERT INTO "MUSTERI" ("ID", "AD", "TARIH") VALUES (3, NULL, ''2025-01-02'');'#13#10));
+      Tablo.RecNo := 1;
+      Grid.SelectedRows.CurrentRowSelected := True;
+      Tablo.RecNo := 3;
+      Grid.SelectedRows.CurrentRowSelected := True;
+      Sayi := InsertKopyala(Sonuc, 'MUSTERI', Atla, Ikili);
+      Kontrol('INSERT: iki secili satir iki komut', (Sayi = 2) and (Length(Pano.Split([#13#10], TStringSplitOptions.ExcludeEmpty)) = 2));
+    finally
+      Atla.Free;
+    end;
+
+    Kontrol('Suzgec: bos her seye uyar', AgacAdiUyar('STOK', '  '));
+    Kontrol('Suzgec: kucuk harf bulur', AgacAdiUyar('CARI_STOK', 'stok'));
+    Kontrol('Suzgec: uymayan', not AgacAdiUyar('CARI', 'stok'));
+    Kontrol('Suzgec: tetikleyicide tablo adi', AgacAdiUyar('TR_X_BI (STOK)', 'stok'));
   finally
     Form.Free;
   end;

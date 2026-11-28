@@ -86,28 +86,48 @@ object frmAna: TfrmAna
         Width = 120
       end>
   end
-  object tvNesneler: TTreeView
+  object pnlSol: TPanel
     Left = 0
     Top = 104
     Width = 270
     Height = 577
     Align = alLeft
-    HideSelection = False
-    Images = vilIkonlar
-    Indent = 19
-    PopupMenu = pmNesne
-    ReadOnly = True
-    RightClickSelect = True
-    ShowHint = True
+    BevelOuter = bvNone
     TabOrder = 1
-    OnChange = tvNesnelerChange
-    OnCustomDrawItem = tvNesnelerCustomDrawItem
-    OnDblClick = tvNesnelerDblClick
-    OnDragDrop = tvNesnelerDragDrop
-    OnDragOver = tvNesnelerDragOver
-    OnMouseDown = tvNesnelerMouseDown
-    OnMouseMove = tvNesnelerMouseMove
-    OnKeyDown = tvNesnelerKeyDown
+    object edtSuzgec: TEdit
+      AlignWithMargins = True
+      Left = 3
+      Top = 3
+      Width = 264
+      Height = 23
+      Align = alTop
+      TabOrder = 0
+      OnChange = edtSuzgecChange
+      OnKeyDown = edtSuzgecKeyDown
+    end
+    object tvNesneler: TTreeView
+      Left = 0
+      Top = 29
+      Width = 270
+      Height = 548
+      Align = alClient
+      HideSelection = False
+      Images = vilIkonlar
+      Indent = 19
+      PopupMenu = pmNesne
+      ReadOnly = True
+      RightClickSelect = True
+      ShowHint = True
+      TabOrder = 1
+      OnChange = tvNesnelerChange
+      OnCustomDrawItem = tvNesnelerCustomDrawItem
+      OnDblClick = tvNesnelerDblClick
+      OnDragDrop = tvNesnelerDragDrop
+      OnDragOver = tvNesnelerDragOver
+      OnMouseDown = tvNesnelerMouseDown
+      OnMouseMove = tvNesnelerMouseMove
+      OnKeyDown = tvNesnelerKeyDown
+    end
   end
   object bolSol: TSplitter
     Left = 270

@@ -21,6 +21,15 @@ uses
 type
   TAgacTuru = (atKlasor, atBaglanti, atDal, atNesne);
 
+  { Dalin icindeki bir nesne: agacta gorunen yazi (tetikleyicide tablo adiyla), asil ad ve ikon. }
+  TDalNesnesi = record
+    Metin: string;
+    Ad: string;
+    Ikon: Integer;
+    Pasif: Boolean;
+    Duzenlenemez: Boolean;
+  end;
+
   { Agac dugumunun kimligi. BaglantiAd: dugumun ait oldugu kayitli baglanti
     (klasorde bos). Ad: klasor adi veya nesne adi. DalNo: dal ve nesne icin. }
   TAgacOgesi = class
@@ -31,6 +40,9 @@ type
     { Yalniz tetikleyici nesnesinde: pasif ise agacta soluk cizilir; DDL tetikleyicisinde script/duzenleme yok. }
     Pasif: Boolean;
     Duzenlenemez: Boolean;
+    { Yalniz dal dugumunde: sunucudan okunan tum nesneler. Agac suzgeci bunlardan adi uyanlari gosterir
+      (suzgec degisince sunucuya gidilmez). }
+    Tumu: TArray<TDalNesnesi>;
   end;
 
   TfrmAna = class(TForm)
@@ -39,6 +51,8 @@ type
     cmbDil: TComboBox;
     btnYonetici: TButton;
     stbDurum: TStatusBar;
+    pnlSol: TPanel;
+    edtSuzgec: TEdit;
     tvNesneler: TTreeView;
     bolSol: TSplitter;
     pnlSag: TPanel;
@@ -164,6 +178,8 @@ type
     procedure pmSekmePopup(Sender: TObject);
     procedure tvNesnelerMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
     procedure tvNesnelerKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure edtSuzgecChange(Sender: TObject);
+    procedure edtSuzgecKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure pcCalismaMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
     procedure btnAyrintiClick(Sender: TObject);
     procedure btnTumKapatClick(Sender: TObject);
@@ -239,6 +255,8 @@ type
     procedure DallariDoldur(Dugme: TTreeNode; Bag: TAcikBaglanti);
     procedure DalDoldur(Dal: TTreeNode; Ikon: Integer; Liste: TStrings);
     procedure TetikleyiciDaliDoldur(Dal: TTreeNode; const Liste: TArray<TTetikleyiciBilgisi>);
+    procedure DalGoster(Dal: TTreeNode);
+    procedure AgaciSuz;
     procedure AgacYazilariniYenile;
     { baglanti islemleri }
     procedure BaglantiyiAc(Dugme: TTreeNode);
@@ -506,6 +524,9 @@ begin
   miTumSekmeleriKapat.Caption := T('MENU_TUM_SEKMELERI_KAPAT');
   AyrintiDugmesiniYaz;
   cmbDil.Hint := T('LBL_DIL');
+  edtSuzgec.TextHint := T('AGAC_SUZGEC_IPUCU');
+  edtSuzgec.Hint := T('AGAC_SUZGEC_ACIKLAMA');
+  edtSuzgec.ShowHint := True;
   if YoneticiMi then
     btnYonetici.Caption := T('YONETICI_ROZET')
   else
@@ -885,35 +906,117 @@ begin
   end;
 end;
 
+{ Sunucudan gelen adlar dalin nesne listesine (Tumu) yazilir; dugumleri DalGoster kurar. }
 procedure TfrmAna.DalDoldur(Dal: TTreeNode; Ikon: Integer; Liste: TStrings);
 var
-  Ad: string;
-  Dugme: TTreeNode;
+  i: Integer;
+  Tumu: TArray<TDalNesnesi>;
 begin
-  for Ad in Liste do
+  SetLength(Tumu, Liste.Count);
+  for i := 0 to Liste.Count - 1 do
   begin
-    Dugme := tvNesneler.Items.AddChild(Dal, Ad);
-    OgeBagla(Dugme, Ikon, atNesne, OgeAl(Dal).BaglantiAd, Ad, OgeAl(Dal).DalNo);
+    Tumu[i] := Default(TDalNesnesi);
+    Tumu[i].Metin := Liste[i];
+    Tumu[i].Ad := Liste[i];
+    Tumu[i].Ikon := Ikon;
   end;
+  OgeAl(Dal).Tumu := Tumu;
 end;
 
 { Tetikleyiciler: adin yaninda bagli oldugu tablo; veritabani ve DDL tetikleyicisinde tablo yerine tur (ON CONNECT, DDL).
   Pasif olanlar agacta soluk cizilir (tvNesnelerCustomDrawItem). }
 procedure TfrmAna.TetikleyiciDaliDoldur(Dal: TTreeNode; const Liste: TArray<TTetikleyiciBilgisi>);
 var
-  Tetik: TTetikleyiciBilgisi;
-  Dugme: TTreeNode;
+  i: Integer;
   Yer: string;
+  Tumu: TArray<TDalNesnesi>;
 begin
-  for Tetik in Liste do
+  SetLength(Tumu, Length(Liste));
+  for i := 0 to High(Liste) do
   begin
-    Yer := Tetik.Tablo;
+    Yer := Liste[i].Tablo;
     if Yer = '' then
-      Yer := Tetik.Olaylar;
-    Dugme := tvNesneler.Items.AddChild(Dal, Tetik.Ad + ' (' + Yer + ')');
-    OgeBagla(Dugme, IKON_TETIKLEYICI, atNesne, OgeAl(Dal).BaglantiAd, Tetik.Ad, OgeAl(Dal).DalNo);
-    OgeAl(Dugme).Pasif := not Tetik.Aktif;
-    OgeAl(Dugme).Duzenlenemez := Tetik.Desteklenmiyor;
+      Yer := Liste[i].Olaylar;
+    Tumu[i] := Default(TDalNesnesi);
+    Tumu[i].Metin := Liste[i].Ad + ' (' + Yer + ')';
+    Tumu[i].Ad := Liste[i].Ad;
+    Tumu[i].Ikon := IKON_TETIKLEYICI;
+    Tumu[i].Pasif := not Liste[i].Aktif;
+    Tumu[i].Duzenlenemez := Liste[i].Desteklenmiyor;
+  end;
+  OgeAl(Dal).Tumu := Tumu;
+end;
+
+{ Dalin dugumlerini nesne listesinden (Tumu) kurar: agac suzgeci doluysa yalniz yazisi uyanlar.
+  Tetikleyicide yazi tablo adini da icerir, yani "STOK" yazinca STOK tablosunun tetikleyicileri de gorunur. }
+procedure TfrmAna.DalGoster(Dal: TTreeNode);
+var
+  Nesne: TDalNesnesi;
+  Dugme: TTreeNode;
+  Suzgec: string;
+begin
+  Suzgec := edtSuzgec.Text;
+  Dal.DeleteChildren;
+  for Nesne in OgeAl(Dal).Tumu do
+    if AgacAdiUyar(Nesne.Metin, Suzgec) then
+    begin
+      Dugme := tvNesneler.Items.AddChild(Dal, Nesne.Metin);
+      OgeBagla(Dugme, Nesne.Ikon, atNesne, OgeAl(Dal).BaglantiAd, Nesne.Ad, OgeAl(Dal).DalNo);
+      OgeAl(Dugme).Pasif := Nesne.Pasif;
+      OgeAl(Dugme).Duzenlenemez := Nesne.Duzenlenemez;
+    end;
+end;
+
+{ Agac suzgeci degisince: acik baglantilarin butun dallari bellekteki listeden yeniden kurulur (sunucuya gidilmez).
+  Suzgec doluysa eslesen dallar acilir. }
+procedure TfrmAna.AgaciSuz;
+var
+  i: Integer;
+  Dugme: TTreeNode;
+  Dallar: TList<TTreeNode>;
+  Acikti: Boolean;
+begin
+  Dallar := TList<TTreeNode>.Create;
+  tvNesneler.Items.BeginUpdate;
+  try
+    for i := 0 to tvNesneler.Items.Count - 1 do
+    begin
+      Dugme := tvNesneler.Items[i];
+      if (OgeAl(Dugme) <> nil) and (OgeAl(Dugme).Tur = atDal) then
+        Dallar.Add(Dugme);
+    end;
+    for Dugme in Dallar do
+    begin
+      { Dugumler silinip kurulunca dal kapanir: once acik miydi, ona gore geri acilir. }
+      Acikti := Dugme.Expanded;
+      DalGoster(Dugme);
+      if Dugme.HasChildren and ((Trim(edtSuzgec.Text) <> '') or Acikti) then
+        Dugme.Expand(False);
+    end;
+  finally
+    tvNesneler.Items.EndUpdate;
+    Dallar.Free;
+  end;
+  AgacYazilariniYenile;
+end;
+
+procedure TfrmAna.edtSuzgecChange(Sender: TObject);
+begin
+  AgaciSuz;
+end;
+
+{ Esc suzgeci temizler; asagi ok agaca gecer. }
+procedure TfrmAna.edtSuzgecKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+begin
+  if Key = VK_ESCAPE then
+  begin
+    edtSuzgec.Clear;
+    Key := 0;
+  end
+  else if Key = VK_DOWN then
+  begin
+    tvNesneler.SetFocus;
+    Key := 0;
   end;
 end;
 
@@ -957,6 +1060,7 @@ begin
       GeneratorleriGetir(Bag, Liste);
       DalDoldur(Dal, IKON_GENERATOR, Liste);
     end;
+    DalGoster(Dal);
   finally
     Liste.Free;
   end;
@@ -1000,7 +1104,14 @@ begin
   begin
     Dugme := tvNesneler.Items[i];
     if (OgeAl(Dugme) <> nil) and (OgeAl(Dugme).Tur = atDal) then
-      Dugme.Text := T(ANAHTARLAR[OgeAl(Dugme).DalNo]) + ' (' + IntToStr(Dugme.Count) + ')';
+    begin
+      { Suzgec varken "gorunen / toplam": Tablolar (3/120). }
+      if Dugme.Count <> Length(OgeAl(Dugme).Tumu) then
+        Dugme.Text := T(ANAHTARLAR[OgeAl(Dugme).DalNo]) + ' (' + IntToStr(Dugme.Count) + '/' +
+          IntToStr(Length(OgeAl(Dugme).Tumu)) + ')'
+      else
+        Dugme.Text := T(ANAHTARLAR[OgeAl(Dugme).DalNo]) + ' (' + IntToStr(Dugme.Count) + ')';
+    end;
   end;
 end;
 
