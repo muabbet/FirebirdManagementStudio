@@ -229,6 +229,7 @@
         <DCCReference Include="uSorguGecmisi.pas"/>
         <DCCReference Include="uSqlDosya.pas"/>
         <DCCReference Include="uParametre.pas"/>
+        <DCCReference Include="uOturum.pas"/>
         <DCCReference Include="fParametre.pas">
             <Form>frmParametre</Form>
             <FormType>dfm</FormType>

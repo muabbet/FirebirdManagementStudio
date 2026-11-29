@@ -16,7 +16,7 @@ uses
   Vcl.ImageCollection, Vcl.Clipbrd,
   uDil, uIkon, uSerit, uOnay, uBaglanti, uMetadata, uSorgu, uDDL, fBaglanti, fMetinSor, fMetadataCikar, fYedek,
   fTabloSekme, fSorguSekme, fKullanicilar, fProsedurSekme, fGeneratorDeger, uProsedur, uNesneYonet, uYetki, fYetkiler, fCokluSorgu, fTopluGuncelle, fTabloListe, fSemaFark, fHakkinda, uYonetici, uYedekPlan, fYedekPlan, fVeritabaniOzellik, fTabloKopya, fAktifBaglanti, fTabloTasarim, fBakim, uKlonla, uYedek, fIlerleme, fIndeksOner, uAra, fAra, uSqlDosya, uDokuman, fVeriFark, uGuncelleme, uUygulama,
-  uTetikleyiciDurum, uAciklama;
+  uTetikleyiciDurum, uAciklama, uOturum;
 
 type
   TAgacTuru = (atKlasor, atBaglanti, atDal, atNesne);
@@ -228,9 +228,15 @@ type
     FSorguNo: Integer;
     { Olusturma isi biten "Yeni" sekmesi: sekmenin kendi olayinin icinde silinmez, kuyruktan kapatilir. }
     FKapatilacakSayfa: TTabSheet;
+    { Son oturum sorusu yalniz ilk gosteriliste sorulur. }
+    FOturumSoruldu: Boolean;
     procedure SeritKur;
+    procedure FormGosterildi(Sender: TObject);
     procedure AcilistaSurumDenetle;
     procedure AcilistaYedekDenetle;
+    procedure AcilistaOturumuSor;
+    procedure OturumuGeriGetir(const Oturum: TOturum);
+    procedure OturumuKaydet;
     procedure YazilariYenile;
     procedure DilListesiniDoldur;
     procedure DurumuGuncelle;
@@ -370,6 +376,148 @@ begin
     UyariGoster(Uyari);
   AcilistaSurumDenetle;
   AcilistaYedekDenetle;
+  OnShow := FormGosterildi;
+end;
+
+{ Ilk gosteriliste son oturum sorulur. Kuyruktan cagrilir: pencere ekranda olmadan sekmelere odak verilemez. }
+procedure TfrmAna.FormGosterildi(Sender: TObject);
+begin
+  if FOturumSoruldu then
+    Exit;
+  FOturumSoruldu := True;
+  TThread.ForceQueue(nil,
+    procedure
+    begin
+      AcilistaOturumuSor;
+    end);
+end;
+
+{ Program acilirken son oturum (acik baglantilar ve sekmeler) varsa sorar; evet denirse geri getirir.
+  Hicbir sorgu calistirilmaz. }
+procedure TfrmAna.AcilistaOturumuSor;
+var
+  Oturum: TOturum;
+begin
+  if csDestroying in ComponentState then
+    Exit;
+  try
+    if not OturumuOku(Oturum) then
+      Exit;
+  except
+    on E: Exception do
+    begin
+      MesajYaz(T('ERR_OTURUM_OKUNAMADI') + ' ' + E.Message);
+      Exit;
+    end;
+  end;
+  if OnayIste(TF('OTURUM_SOR', [Length(Oturum.Baglantilar), Length(Oturum.Sekmeler)])) then
+    OturumuGeriGetir(Oturum);
+end;
+
+{ Baglantilar sirayla acilir (sifre kayitli degilse sorulur), sonra sekmeler acilir. Baglantisi acilamayan,
+  tablosu ya da dosyasi bulunamayan sekme atlanir ve mesaj alanina yazilir. }
+procedure TfrmAna.OturumuGeriGetir(const Oturum: TOturum);
+var
+  Ad, Metin: string;
+  Dugme: TTreeNode;
+  Sekme: TOturumSekmesi;
+  AktifSayfa: TTabSheet;
+  Sayi, Atlanan, OncekiSayfa: Integer;
+begin
+  for Ad in Oturum.Baglantilar do
+  begin
+    Dugme := BaglantiDugmesiBul(Ad);
+    if Dugme = nil then
+      MesajYaz(TF('MSG_OTURUM_BAGLANTI_YOK', [Ad]))
+    else
+      BaglantiyiAc(Dugme);
+  end;
+  Sayi := 0;
+  Atlanan := 0;
+  AktifSayfa := nil;
+  for Sekme in Oturum.Sekmeler do
+  begin
+    if FbAcikBaglanti(Sekme.Baglanti) = nil then
+    begin
+      Inc(Atlanan);
+      Continue;
+    end;
+    OncekiSayfa := pcCalisma.PageCount;
+    if Sekme.Tur = OTURUM_TABLO then
+      TabloSekmesiAc(Sekme.Baglanti, Sekme.Tablo, '')
+    else if Sekme.Dosya <> '' then
+    begin
+      try
+        Metin := SqlDosyasiniOku(Sekme.Dosya);
+      except
+        on E: Exception do
+        begin
+          MesajYaz(TF('MSG_OTURUM_DOSYA_YOK', [Sekme.Dosya]) + ' ' + E.Message);
+          Continue;
+        end;
+      end;
+      YeniSorgu(Metin, Sekme.Dosya, Sekme.Baglanti);
+    end
+    else
+      YeniSorgu(Sekme.Metin, '', Sekme.Baglanti);
+    if pcCalisma.PageCount > OncekiSayfa then
+    begin
+      Inc(Sayi);
+      if Sekme.Aktif then
+        AktifSayfa := pcCalisma.Pages[pcCalisma.PageCount - 1];
+    end;
+  end;
+  if AktifSayfa <> nil then
+    pcCalisma.ActivePage := AktifSayfa;
+  if Atlanan > 0 then
+    MesajYaz(TF('MSG_OTURUM_SEKME_ATLANDI', [Atlanan]));
+  MesajYaz(TF('MSG_OTURUM_GETIRILDI', [Length(FbAcikBaglantiAdlari), Sayi]));
+  DurumuGuncelle;
+end;
+
+{ Program kapanirken acik baglantilar ve sorgu/tablo sekmeleri oturum.json'a yazilir. Yazilamazsa kapanma
+  engellenmez. }
+procedure TfrmAna.OturumuKaydet;
+var
+  Oturum: TOturum;
+  Sekme: TOturumSekmesi;
+  Tablo: TTabloSekme;
+  Sorgu: TSorguSekme;
+  i: Integer;
+begin
+  Oturum.Baglantilar := FbAcikBaglantiAdlari;
+  Oturum.Sekmeler := nil;
+  for i := 0 to pcCalisma.PageCount - 1 do
+  begin
+    Sekme := Default(TOturumSekmesi);
+    Tablo := SekmeAl(pcCalisma.Pages[i]);
+    Sorgu := SorguSekmeAl(pcCalisma.Pages[i]);
+    if Tablo <> nil then
+    begin
+      Sekme.Tur := OTURUM_TABLO;
+      Sekme.Baglanti := Tablo.BaglantiAd;
+      Sekme.Tablo := Tablo.TabloAdi;
+    end
+    else if Sorgu <> nil then
+    begin
+      Sekme.Tur := OTURUM_SORGU;
+      Sekme.Baglanti := Sorgu.BaglantiAd;
+      Sekme.Dosya := Sorgu.Dosya;
+      if Sorgu.Dosya = '' then
+        Sekme.Metin := Sorgu.TumMetin;
+      if not SorguSekmesiYazilir(Sekme.Dosya, Sekme.Metin) then
+        Continue;
+    end
+    else
+      Continue;
+    Sekme.Aktif := pcCalisma.Pages[i] = pcCalisma.ActivePage;
+    Oturum.Sekmeler := Oturum.Sekmeler + [Sekme];
+  end;
+  try
+    OturumuYaz(Oturum);
+  except
+    { Oturum yazilamadi: program yine kapanir. }
+  end;
 end;
 
 { Program acilirken zamanlanmis yedek planlarina bakar: son yedek basarisizsa, 2 gunden eskiyse ya da Windows gorevi silinmisse
@@ -1613,6 +1761,8 @@ end;
 procedure TfrmAna.FormKapanirken(Sender: TObject; var CanClose: Boolean);
 begin
   CanClose := KaydedilmemisleriSor('');
+  if CanClose then
+    OturumuKaydet;
 end;
 
 { Sorgu > SQL ac: secilen .sql dosyalari yeni sorgu sekmelerinde acilir. }

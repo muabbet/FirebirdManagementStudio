@@ -90,6 +90,8 @@ type
     procedure DegisimiSifirla;
     procedure EditoreOdaklan;
     procedure MetinYaz(const Metin: string);
+    { Editordeki yazinin tamami (oturum kaydi icin). }
+    function TumMetin: string;
     function Baslik: string;
     procedure YazilariYenile;
   end;
@@ -250,6 +252,11 @@ end;
 procedure TSorguSekme.MetinYaz(const Metin: string);
 begin
   FEditor.MetinYaz(Metin);
+end;
+
+function TSorguSekme.TumMetin: string;
+begin
+  Result := FEditor.TumMetin;
 end;
 
 procedure TSorguSekme.YazilariYenile;

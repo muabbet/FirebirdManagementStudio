@@ -73,6 +73,7 @@ uses
   uSorguGecmisi in 'uSorguGecmisi.pas',
   uSqlDosya in 'uSqlDosya.pas',
   uParametre in 'uParametre.pas',
+  uOturum in 'uOturum.pas',
   fParametre in 'fParametre.pas' {frmParametre},
   uFiltre in 'uFiltre.pas',
   uFiltreSatiri in 'uFiltreSatiri.pas',
