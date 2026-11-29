@@ -7,7 +7,7 @@ interface
 uses
   System.SysUtils, System.Classes, System.Types, Data.DB, Vcl.Controls, Vcl.Forms, Vcl.ExtCtrls,
   Vcl.StdCtrls, Vcl.Grids, Vcl.DBGrids, Vcl.ComCtrls, Vcl.Menus, FireDAC.Comp.Client,
-  uDil, uOnay, uBaglanti, uMetadata, uSorgu, uFiltre, uFiltreSatiri, uSonucGrid, uKayitDuzelt, uKullanici, uProsedur, uKolon, uIndeksKisit, fKolonIslem, fYapiIslem, uAktar, fCsvAktar, fIceAktar, uIliski, fKullananlar, uOtoArtan, uAciklama, fMetinSor;
+  uDil, uOnay, uBaglanti, uMetadata, uSorgu, uFiltre, uFiltreSatiri, uSonucGrid, uKayitDuzelt, uKullanici, uProsedur, uKolon, uIndeksKisit, fKolonIslem, fYapiIslem, uAktar, fCsvAktar, fIceAktar, uIliski, fKullananlar, uOtoArtan, uAciklama, fMetinSor, fKayitKarti;
 
 type
   { Bir tabloyu hazir filtreyle yeni sekmede acar (iliskili kayitlara git). }
@@ -70,6 +70,7 @@ type
     miKullananlar: TMenuItem;
     miOzet: TMenuItem;
     miInsertKopyala: TMenuItem;
+    miKayitKarti: TMenuItem;
     dsKolonlar: TDataSource;
     dsVeri: TDataSource;
     dsIndeksler: TDataSource;
@@ -105,6 +106,7 @@ type
     procedure miKullananlarClick(Sender: TObject);
     procedure miOzetClick(Sender: TObject);
     procedure miInsertKopyalaClick(Sender: TObject);
+    procedure miKayitKartiClick(Sender: TObject);
   private
     FVeriGrid: TSonucGrid;
     { Nil degilse kayit duzeltme kipi acik (Asama 4d). }
@@ -436,6 +438,23 @@ begin
   { Satiri INSERT olarak kopyala: hucre ustunde, duzenleme kipi kapaliyken. }
   miInsertKopyala.Caption := T('MENU_INSERT_KOPYALA');
   miInsertKopyala.Visible := miKullananlar.Visible;
+  { Kayit karti: hucre ustunde, duzenleme kipi kapaliyken. }
+  miKayitKarti.Caption := T('MENU_KAYIT_KARTI');
+  miKayitKarti.Visible := miKullananlar.Visible;
+end;
+
+{ Hucreye sag tik "Kayit karti": tiklanan kaydin kolonlari alt alta, ayri pencerede (yalniz okur).
+  Kart acikken "devam yukle" kapali: veri kumesi kartin altindan degismesin; kart yuklenmis satirlarda gezer. }
+procedure TTabloSekme.miKayitKartiClick(Sender: TObject);
+begin
+  if (FDuzelt <> nil) or (dsVeri.DataSet = nil) or not dsVeri.DataSet.Active then
+    Exit;
+  FDevamBekliyor := True;
+  try
+    KayitKartiGoster(TabloAdi, dsVeri.DataSet);
+  finally
+    FDevamBekliyor := False;
+  end;
 end;
 
 { Kolon basligina sag tik "Kolon ozeti": filtreye uyan satirlarin sayisi, doluluk, en kucuk/en buyuk, sayi kolonunda

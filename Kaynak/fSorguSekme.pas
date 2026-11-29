@@ -11,7 +11,7 @@ uses
   Winapi.Windows, Winapi.Messages, System.SysUtils, System.Classes, System.Generics.Collections, Data.DB, Vcl.Controls, Vcl.Forms, Vcl.ExtCtrls,
   Vcl.StdCtrls, Vcl.Grids, Vcl.DBGrids, Vcl.Dialogs, Vcl.Menus,
   FireDAC.Comp.Client,
-  uDil, uPaket, uOnay, uBaglanti, uMetadata, uSorgu, uEditor, uSonucGrid, uCokluSorgu, uAktar, fCsvAktar, uKullanici, fIndeksOner, uSorguGecmisi, fGecmis, uFiltreSatiri, uSqlDosya, uParametre, fParametre;
+  uDil, uPaket, uOnay, uBaglanti, uMetadata, uSorgu, uEditor, uSonucGrid, uCokluSorgu, uAktar, fCsvAktar, uKullanici, fIndeksOner, uSorguGecmisi, fGecmis, uFiltreSatiri, uSqlDosya, uParametre, fParametre, fKayitKarti;
 
 type
   TSorguSekme = class(TFrame)
@@ -29,12 +29,14 @@ type
     miKopyala: TMenuItem;
     miBaslikliKopyala: TMenuItem;
     miInListesi: TMenuItem;
+    miKayitKarti: TMenuItem;
     procedure dsSonucDataChange(Sender: TObject; Field: TField);
     procedure btnDisaAktarClick(Sender: TObject);
     procedure pmSonucPopup(Sender: TObject);
     procedure miKopyalaClick(Sender: TObject);
     procedure miBaslikliKopyalaClick(Sender: TObject);
     procedure miInListesiClick(Sender: TObject);
+    procedure miKayitKartiClick(Sender: TObject);
   private
     FEditor: TSqlEditor;
     FGrid: TSonucGrid;
@@ -405,6 +407,15 @@ begin
   miKopyala.Enabled := SonucVar;
   miBaslikliKopyala.Enabled := SonucVar;
   miInListesi.Enabled := FMenuAlan <> '';
+  miKayitKarti.Caption := T('MENU_KAYIT_KARTI');
+  miKayitKarti.Enabled := SonucVar;
+end;
+
+{ Sag tik "Kayit karti": imlecin bulundugu kaydin kolonlari alt alta, ayri pencerede (yalniz okur).
+  Sonraki, yuklenmis satirlar bitince sunucudan devamini getirir (gridde asagi inmek gibi). }
+procedure TSorguSekme.miKayitKartiClick(Sender: TObject);
+begin
+  KayitKartiGoster(Baslik, dsSonuc.DataSet);
 end;
 
 procedure TSorguSekme.miKopyalaClick(Sender: TObject);

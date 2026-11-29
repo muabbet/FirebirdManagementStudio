@@ -118,5 +118,8 @@ object SorguSekme: TSorguSekme
     object miInListesi: TMenuItem
       OnClick = miInListesiClick
     end
+    object miKayitKarti: TMenuItem
+      OnClick = miKayitKartiClick
+    end
   end
 end

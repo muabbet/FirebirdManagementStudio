@@ -230,6 +230,11 @@
         <DCCReference Include="uSqlDosya.pas"/>
         <DCCReference Include="uParametre.pas"/>
         <DCCReference Include="uOturum.pas"/>
+        <DCCReference Include="uKayitKarti.pas"/>
+        <DCCReference Include="fKayitKarti.pas">
+            <Form>frmKayitKarti</Form>
+            <FormType>dfm</FormType>
+        </DCCReference>
         <DCCReference Include="fParametre.pas">
             <Form>frmParametre</Form>
             <FormType>dfm</FormType>
