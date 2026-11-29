@@ -1316,5 +1316,8 @@
   "DOGRULA_GUNLUK_TAMAM": "%s verified: %d tables readable (restored to: %s, %s s)",
   "ERR_DOGRULA_UZAK": "Verifying a backup needs a Firebird server on this computer: the restore is written to the disk of the server. Backups are not verified on a remote server.",
   "ERR_DOGRULA_YEDEK_YOK": "No backup of this database was found in the backup folder (%s). Take one first with 'Back up now'.",
-  "ERR_DOGRULA_ACILMADI": "The restored database could not be opened: %s"
+  "ERR_DOGRULA_ACILMADI": "The restored database could not be opened: %s",
+  "PARAM_BASLIK": "Query parameters",
+  "PARAM_ACIKLAMA": "The query has parameters. Enter the values: numbers are used as they are, NULL means NULL, anything else is inserted as quoted text.",
+  "MSG_PARAM_SQL": "Parameters were filled in, executed SQL:"
 }

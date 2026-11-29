@@ -1316,5 +1316,8 @@
   "DOGRULA_GUNLUK_TAMAM": "%s doğrulandı: %d tablo okunabildi (geri yüklenen: %s, %s sn)",
   "ERR_DOGRULA_UZAK": "Yedeği doğrulamak için bu bilgisayardaki bir Firebird sunucusu gerekir: geri yükleme sunucunun diskine yapılır. Uzak sunucuda doğrulama yapılmaz.",
   "ERR_DOGRULA_YEDEK_YOK": "Yedek klasöründe (%s) bu veritabanının yedeği bulunamadı. Önce 'Şimdi yedekle' ile bir yedek alın.",
-  "ERR_DOGRULA_ACILMADI": "Geri yüklenen veritabanı açılamadı: %s"
+  "ERR_DOGRULA_ACILMADI": "Geri yüklenen veritabanı açılamadı: %s",
+  "PARAM_BASLIK": "Sorgu parametreleri",
+  "PARAM_ACIKLAMA": "Sorguda parametre var. Değerleri yazın: sayı olduğu gibi, NULL yazarsanız NULL, geri kalan her şey tırnaklı metin olarak yerine konur.",
+  "MSG_PARAM_SQL": "Parametreler yerine kondu, çalışan SQL:"
 }

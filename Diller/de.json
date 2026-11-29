@@ -1316,5 +1316,8 @@
   "DOGRULA_GUNLUK_TAMAM": "%s geprüft: %d Tabellen lesbar (zurückgesichert nach: %s, %s s)",
   "ERR_DOGRULA_UZAK": "Zum Prüfen einer Sicherung wird ein Firebird-Server auf diesem Computer benötigt: Die Rücksicherung wird auf die Platte des Servers geschrieben. Auf einem entfernten Server wird nicht geprüft.",
   "ERR_DOGRULA_YEDEK_YOK": "Im Sicherungsordner (%s) wurde keine Sicherung dieser Datenbank gefunden. Erstellen Sie zuerst eine mit 'Jetzt sichern'.",
-  "ERR_DOGRULA_ACILMADI": "Die zurückgesicherte Datenbank konnte nicht geöffnet werden: %s"
+  "ERR_DOGRULA_ACILMADI": "Die zurückgesicherte Datenbank konnte nicht geöffnet werden: %s",
+  "PARAM_BASLIK": "Abfrageparameter",
+  "PARAM_ACIKLAMA": "Die Abfrage enthält Parameter. Geben Sie die Werte ein: Zahlen werden unverändert übernommen, NULL bedeutet NULL, alles andere wird als Text in Anführungszeichen eingesetzt.",
+  "MSG_PARAM_SQL": "Parameter wurden eingesetzt, ausgeführte SQL:"
 }

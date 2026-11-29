@@ -228,6 +228,11 @@
         </DCCReference>
         <DCCReference Include="uSorguGecmisi.pas"/>
         <DCCReference Include="uSqlDosya.pas"/>
+        <DCCReference Include="uParametre.pas"/>
+        <DCCReference Include="fParametre.pas">
+            <Form>frmParametre</Form>
+            <FormType>dfm</FormType>
+        </DCCReference>
         <DCCReference Include="uFiltre.pas"/>
         <DCCReference Include="uFiltreSatiri.pas"/>
         <DCCReference Include="uIliski.pas"/>

@@ -72,6 +72,8 @@ uses
   fIndeksOner in 'fIndeksOner.pas' {frmIndeksOner},
   uSorguGecmisi in 'uSorguGecmisi.pas',
   uSqlDosya in 'uSqlDosya.pas',
+  uParametre in 'uParametre.pas',
+  fParametre in 'fParametre.pas' {frmParametre},
   uFiltre in 'uFiltre.pas',
   uFiltreSatiri in 'uFiltreSatiri.pas',
   uIliski in 'uIliski.pas',

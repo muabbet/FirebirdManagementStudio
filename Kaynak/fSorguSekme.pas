@@ -11,7 +11,7 @@ uses
   Winapi.Windows, Winapi.Messages, System.SysUtils, System.Classes, System.Generics.Collections, Data.DB, Vcl.Controls, Vcl.Forms, Vcl.ExtCtrls,
   Vcl.StdCtrls, Vcl.Grids, Vcl.DBGrids, Vcl.Dialogs, Vcl.Menus,
   FireDAC.Comp.Client,
-  uDil, uPaket, uOnay, uBaglanti, uMetadata, uSorgu, uEditor, uSonucGrid, uCokluSorgu, uAktar, fCsvAktar, uKullanici, fIndeksOner, uSorguGecmisi, fGecmis, uFiltreSatiri, uSqlDosya;
+  uDil, uPaket, uOnay, uBaglanti, uMetadata, uSorgu, uEditor, uSonucGrid, uCokluSorgu, uAktar, fCsvAktar, uKullanici, fIndeksOner, uSorguGecmisi, fGecmis, uFiltreSatiri, uSqlDosya, uParametre, fParametre;
 
 type
   TSorguSekme = class(TFrame)
@@ -45,7 +45,10 @@ type
     FSatirKosulu: string;
     { Sag tik menusunun acildigi kolon (IN listesi icin); kolon ustunde degilse bos. }
     FMenuAlan: string;
+    { Sorgu parametrelerinin (:AD) son yazilan degerleri, "AD=deger"; bir sonraki calistirmada kutuya gelir. }
+    FParametreler: TStringList;
     procedure SonucuBirak;
+    function ParametreleriDoldur(var Komutlar: TArray<string>; out Ozet: string): Boolean;
     procedure FiltreSatiriDegisti(Sender: TObject);
     procedure FiltreOnerisiIste(const AlanAdi, Yazi: string; Sonuc: TStrings);
     procedure SatirSayisiniYaz;
@@ -103,6 +106,7 @@ destructor TSorguSekme.Destroy;
 begin
   SonucuBirak;
   FSatir.Free;
+  FParametreler.Free;
   inherited;
 end;
 
@@ -115,6 +119,7 @@ begin
   FSatir := TFiltreSatiri.Create(gridSonuc, FiltreSatiriDegisti);
   FSatir.OnOneri := FiltreOnerisiIste;
   FEditor.KolonGetirici := KolonlariGetir;
+  FParametreler := TStringList.Create;
   OneriHazirla;
   YazilariYenile;
 end;
@@ -587,12 +592,45 @@ begin
     OnYapiDegisti(Self);
 end;
 
+{ Komutlarda :AD parametresi varsa degerleri pencerede sorar ve yazinin icine koyar (bkz. uParametre).
+  Parametre yoksa hicbir sey sormaz, True doner. Iptal edilirse False. Ozet: degisen komutlarin son hali
+  (mesaj alaninda gosterilir); parametre yoksa bos. }
+function TSorguSekme.ParametreleriDoldur(var Komutlar: TArray<string>; out Ozet: string): Boolean;
+var
+  Adlar: TStringList;
+  i: Integer;
+  Yeni: string;
+begin
+  Ozet := '';
+  Adlar := TStringList.Create;
+  try
+    for i := 0 to High(Komutlar) do
+      ParametreleriBul(Komutlar[i], Adlar);
+    if Adlar.Count = 0 then
+      Exit(True);
+    if not ParametreSor(Adlar, FParametreler) then
+      Exit(False);
+  finally
+    Adlar.Free;
+  end;
+  for i := 0 to High(Komutlar) do
+  begin
+    Yeni := ParametreleriYerlestir(Komutlar[i], FParametreler);
+    if Yeni <> Komutlar[i] then
+      Ozet := Ozet + sLineBreak + Yeni;
+    Komutlar[i] := Yeni;
+  end;
+  Ozet := T('MSG_PARAM_SQL') + Ozet;
+  Result := True;
+end;
+
 { F5 / Calistir dugmesi: secili yazi varsa onu, yoksa tum editoru calistirir.
   Birden fazla komut varsa hepsi sirayla calisir (bkz. CokluKomutCalistir). }
 procedure TSorguSekme.Calistir;
 var
   Komutlar: TArray<string>;
   Bag: TAcikBaglanti;
+  ParamOzet: string;
 begin
   Komutlar := KomutlaraBol(FEditor.CalistirilacakMetin);
   if Length(Komutlar) = 0 then
@@ -604,6 +642,11 @@ begin
   if Bag = nil then
   begin
     MesajYaz(TF('ERR_SORGU_BAGLANTI_YOK', [BaglantiAd]));
+    Exit;
+  end;
+  if not ParametreleriDoldur(Komutlar, ParamOzet) then
+  begin
+    MesajYaz(T('MSG_SORGU_VAZGECILDI'));
     Exit;
   end;
   if not OnayAl(Komutlar) then
@@ -622,6 +665,9 @@ begin
     TekKomutCalistir(Bag, Komutlar[0])
   else
     CokluKomutCalistir(Bag, Komutlar);
+  { Parametreli komutun calisan (degerli) hali sonuc mesajinin altinda gorunur (hata olunca da). }
+  if ParamOzet <> '' then
+    MesajYaz(memMesaj.Text + sLineBreak + ParamOzet);
 end;
 
 { Index oner dugmesi: tek komutun planina bakar, index'siz taranan buyuk tablolar icin CREATE INDEX onerir (pencere). }
@@ -629,6 +675,7 @@ procedure TSorguSekme.IndeksOner(SqlYaz: TSqlGoster);
 var
   Komutlar: TArray<string>;
   Bag: TAcikBaglanti;
+  ParamOzet: string;
 begin
   Komutlar := KomutlaraBol(FEditor.CalistirilacakMetin);
   if Length(Komutlar) = 0 then
@@ -647,6 +694,8 @@ begin
     MesajYaz(TF('ERR_SORGU_BAGLANTI_YOK', [BaglantiAd]));
     Exit;
   end;
+  if not ParametreleriDoldur(Komutlar, ParamOzet) then
+    Exit;
   IndeksOnerPenceresiniGoster(Bag, Komutlar[0], SqlYaz, AnaSonuc);
 end;
 
@@ -669,7 +718,7 @@ end;
 procedure TSorguSekme.PlanGoster;
 var
   Komutlar: TArray<string>;
-  Plan: string;
+  Plan, ParamOzet: string;
   Bag: TAcikBaglanti;
 begin
   Komutlar := KomutlaraBol(FEditor.CalistirilacakMetin);
@@ -689,6 +738,8 @@ begin
     MesajYaz(TF('ERR_SORGU_BAGLANTI_YOK', [BaglantiAd]));
     Exit;
   end;
+  if not ParametreleriDoldur(Komutlar, ParamOzet) then
+    Exit;
   try
     Plan := SorguPlaniAl(Bag, Komutlar[0]);
   except
