@@ -115,6 +115,9 @@ type
     procedure btnSemaFarkiClick(Sender: TObject);
     procedure btnCalistirClick(Sender: TObject);
     procedure btnPlanClick(Sender: TObject);
+    procedure btnIslemBaslatClick(Sender: TObject);
+    procedure btnCommitClick(Sender: TObject);
+    procedure btnRollbackClick(Sender: TObject);
     procedure btnIndeksOnerClick(Sender: TObject);
     procedure btnGecmisClick(Sender: TObject);
     procedure btnSqlAcClick(Sender: TObject);
@@ -202,6 +205,9 @@ type
     btnAyrinti: TSeritDugmesi;
     btnTumKapat: TSeritDugmesi;
     btnCalistir: TSeritDugmesi;
+    btnIslemBaslat: TSeritDugmesi;
+    btnCommit: TSeritDugmesi;
+    btnRollback: TSeritDugmesi;
     btnPlan: TSeritDugmesi;
     btnIndeksOner: TSeritDugmesi;
     btnGecmis: TSeritDugmesi;
@@ -303,6 +309,8 @@ type
     procedure AyrintiDugmesiniYaz;
     procedure CokluSorguAc;
     procedure SorguDurumuYaz(Sender: TObject);
+    procedure IslemDurumunuYaz;
+    function IslemiBitirSor(Sayfa: TTabSheet): Boolean;
     procedure SorguYapisiDegisti(Sender: TObject);
     procedure YeniSorgu(const Metin: string = ''; const Dosya: string = ''; const BaglantiAdi: string = '');
     procedure ScriptiSekmedeAc(const BaglantiAdi, Metin: string);
@@ -580,6 +588,9 @@ begin
   btnCokluSorgu := FSerit.Ekle('GRUP_SORGU', 'BTN_COKLU_SORGU', IKON_VERITABANI, btnCokluSorguClick);
   btnTopluGuncelle := FSerit.Ekle('GRUP_SORGU', 'BTN_TOPLU_GUNCELLE', IKON_VERITABANI, btnTopluGuncelleClick);
   btnCalistir := FSerit.Ekle('GRUP_SORGU', 'BTN_CALISTIR', IKON_CALISTIR, btnCalistirClick);
+  btnIslemBaslat := FSerit.Ekle('GRUP_SORGU', 'BTN_ISLEM_BASLAT', IKON_BAGLAN, btnIslemBaslatClick);
+  btnCommit := FSerit.Ekle('GRUP_SORGU', 'BTN_COMMIT', IKON_METADATA, btnCommitClick);
+  btnRollback := FSerit.Ekle('GRUP_SORGU', 'BTN_ROLLBACK', IKON_YENILE, btnRollbackClick);
   btnPlan := FSerit.Ekle('GRUP_SORGU', 'BTN_PLAN', IKON_PLAN, btnPlanClick);
   btnIndeksOner := FSerit.Ekle('GRUP_SORGU', 'BTN_INDEKS_ONER', IKON_PLAN, btnIndeksOnerClick);
   btnGecmis := FSerit.Ekle('GRUP_SORGU', 'BTN_GECMIS', IKON_SORGU, btnGecmisClick);
@@ -740,6 +751,76 @@ procedure TfrmAna.SorguDurumuYaz(Sender: TObject);
 begin
   stbDurum.Panels[3].Text := TSorguSekme(Sender).SonSure;
   stbDurum.Panels[4].Text := TSorguSekme(Sender).SonSatir;
+  IslemDurumunuYaz;
+end;
+
+{ Elle islem: Islem baslat / Commit / Rollback dugmeleri etkin sekmeye gore; islemi acik sorgu sekmelerinin basliginda
+  "(islem acik)" yazar; etkin sekmede islem aciksa durum cubugunun islem bolumu bunu soyler. }
+procedure TfrmAna.IslemDurumunuYaz;
+var
+  Sekme: TSorguSekme;
+  i: Integer;
+begin
+  Sekme := AktifSorguSekmesi;
+  btnIslemBaslat.Enabled := (Sekme <> nil) and not Sekme.IslemAcik;
+  btnCommit.Enabled := (Sekme <> nil) and Sekme.IslemAcik;
+  btnRollback.Enabled := btnCommit.Enabled;
+  if (Sekme <> nil) and Sekme.IslemAcik then
+    stbDurum.Panels[2].Text := T('DURUM_ISLEM_ELLE')
+  else if stbDurum.Panels[2].Text = T('DURUM_ISLEM_ELLE') then
+    { Islem bitti (ya da islemsiz sekmeye gecildi): eski "acik" yazisi kalmasin. }
+    stbDurum.Panels[2].Text := T('DURUM_ISLEM_KAPALI');
+  for i := 0 to pcCalisma.PageCount - 1 do
+  begin
+    Sekme := SorguSekmeAl(pcCalisma.Pages[i]);
+    if (Sekme <> nil) and (pcCalisma.Pages[i].Caption <> Sekme.Baslik) then
+      pcCalisma.Pages[i].Caption := Sekme.Baslik;
+  end;
+end;
+
+{ Sekme kapanirken acik islem varsa sorar (sekme once one getirilir): Commit, Rollback ya da Iptal.
+  Commit basarisiz olursa (islem acik kalir) ya da Iptal: False, kapatma yapilmaz. }
+function TfrmAna.IslemiBitirSor(Sayfa: TTabSheet): Boolean;
+var
+  Sekme: TSorguSekme;
+begin
+  Result := True;
+  Sekme := SorguSekmeAl(Sayfa);
+  if (Sekme = nil) or not Sekme.IslemAcik then
+    Exit;
+  pcCalisma.ActivePage := Sayfa;
+  DurumuGuncelle;
+  case IslemSor(TF('ISLEM_KAPAT_SOR', [StringReplace(Sekme.Baslik, T('SEKME_ISLEM_EKI'), '', [])])) of
+    mrYes:
+      Sekme.IslemiBitir(True);
+    mrNo:
+      Sekme.IslemiBitir(False);
+  else
+    Exit(False);
+  end;
+  Result := not Sekme.IslemAcik;
+  IslemDurumunuYaz;
+end;
+
+procedure TfrmAna.btnIslemBaslatClick(Sender: TObject);
+begin
+  if AktifSorguSekmesi <> nil then
+    AktifSorguSekmesi.IslemBaslat;
+  IslemDurumunuYaz;
+end;
+
+procedure TfrmAna.btnCommitClick(Sender: TObject);
+begin
+  if AktifSorguSekmesi <> nil then
+    AktifSorguSekmesi.IslemiBitir(True);
+  DurumuGuncelle;
+end;
+
+procedure TfrmAna.btnRollbackClick(Sender: TObject);
+begin
+  if AktifSorguSekmesi <> nil then
+    AktifSorguSekmesi.IslemiBitir(False);
+  DurumuGuncelle;
 end;
 
 { Sorgu sekmesinde CREATE/ALTER/DROP calisinca: o baglantinin agaci (Tablolar, View'lar vb.) kendiliginden yenilenir. }
@@ -846,6 +927,7 @@ begin
   btnYenile.Enabled := Bag <> nil;
   btnYeniSorgu.Enabled := Bag <> nil;
   btnCalistir.Enabled := AktifSorguSekmesi <> nil;
+  IslemDurumunuYaz;
   btnPlan.Enabled := AktifSorguSekmesi <> nil;
   btnIndeksOner.Enabled := AktifSorguSekmesi <> nil;
   btnGecmis.Enabled := AktifSorguSekmesi <> nil;
@@ -1405,6 +1487,8 @@ begin
   begin
     if not OnayIste(TF('ONAY_DUZENLE_KES', [Ad])) then
       Exit;
+    if not KaydedilmemisleriSor(Ad) then
+      Exit;
     BaglantiyiKapat(Dugme);
     MesajYaz(TF('MSG_KESILDI', [Ad]));
   end;
@@ -1441,6 +1525,8 @@ begin
   if Acik then
   begin
     if not OnayIste(TF('ONAY_KAYIT_KALDIR_ACIK', [Ad])) then
+      Exit;
+    if not KaydedilmemisleriSor(Ad) then
       Exit;
   end
   else if not OnayIste(TF('ONAY_KAYIT_KALDIR', [Ad])) then
@@ -1718,7 +1804,10 @@ function TfrmAna.SekmeyiKaydetSor(Sayfa: TTabSheet): Boolean;
 var
   Sekme: TSorguSekme;
 begin
-  Result := True;
+  { Once acik islem (Commit / Rollback / Iptal), sonra kaydedilmemis dosya sorulur. }
+  Result := IslemiBitirSor(Sayfa);
+  if not Result then
+    Exit;
   Sekme := SorguSekmeAl(Sayfa);
   if (Sekme = nil) or not Sekme.KaydedilmemisMi then
     Exit;
@@ -1748,7 +1837,7 @@ begin
   for i := 0 to pcCalisma.PageCount - 1 do
   begin
     Sekme := SorguSekmeAl(pcCalisma.Pages[i]);
-    if (Sekme = nil) or not Sekme.KaydedilmemisMi then
+    if (Sekme = nil) or not (Sekme.KaydedilmemisMi or Sekme.IslemAcik) then
       Continue;
     if (BaglantiAd <> '') and not SameText(Sekme.BaglantiAd, BaglantiAd) then
       Continue;
@@ -3034,6 +3123,9 @@ begin
     BaglantiyiAc(Dugme)
   else
   begin
+    { Acik islem ve kaydedilmemis SQL dosyasi once sorulur (sag tik Kes gibi). }
+    if not KaydedilmemisleriSor(OgeAl(Dugme).BaglantiAd) then
+      Exit;
     BaglantiyiKapat(Dugme);
     MesajYaz(TF('MSG_KESILDI', [OgeAl(Dugme).BaglantiAd]));
     DurumuGuncelle;

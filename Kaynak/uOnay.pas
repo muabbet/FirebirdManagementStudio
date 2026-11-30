@@ -13,6 +13,10 @@ function OnayIste(const Soru: string): Boolean;
 procedure UyariGoster(const Metin: string);
 { Degisiklik kaydedilsin mi? mrYes = kaydet, mrNo = kaydetme, mrCancel = vazgec. }
 function KaydetSor(const Soru: string): TModalResult;
+{ Acik islem ne olsun? mrYes = Commit, mrNo = Rollback, mrCancel = vazgec. }
+function IslemSor(const Soru: string): TModalResult;
+{ Uc dugmeli soru (mrYes, mrNo, mrCancel); ilk iki dugmenin yazisi verilen dil anahtarlarindan. }
+function UcluSor(const Soru, EvetAnahtari, HayirAnahtari: string): TModalResult;
 
 { Dugme genisligi yaziya gore uzar (Almanca yazilar kesilmesin); en az Constraints.MinWidth. }
 procedure DugmeyiYaziyaUydur(Dugme: TButton);
@@ -70,6 +74,16 @@ end;
 { Kaydet / Kaydetme / Iptal sorusu. Dugme yazilari uzun olabilir (Almanca); dugmeler yaziya gore genisletilip
   sagdan sola dizilir, pencere gerekirse genisler. Sonuc: mrYes (kaydet), mrNo (kaydetme), mrCancel. }
 function KaydetSor(const Soru: string): TModalResult;
+begin
+  Result := UcluSor(Soru, 'BTN_SQL_KAYDET', 'BTN_KAYDETME');
+end;
+
+function IslemSor(const Soru: string): TModalResult;
+begin
+  Result := UcluSor(Soru, 'BTN_COMMIT', 'BTN_ROLLBACK');
+end;
+
+function UcluSor(const Soru, EvetAnahtari, HayirAnahtari: string): TModalResult;
 var
   Pencere: TForm;
   Dugmeler: TArray<TButton>;
@@ -85,9 +99,9 @@ begin
       begin
         Dugme := TButton(Pencere.Components[i]);
         if Dugme.ModalResult = mrYes then
-          Dugme.Caption := T('BTN_SQL_KAYDET')
+          Dugme.Caption := T(EvetAnahtari)
         else if Dugme.ModalResult = mrNo then
-          Dugme.Caption := T('BTN_KAYDETME')
+          Dugme.Caption := T(HayirAnahtari)
         else if Dugme.ModalResult = mrCancel then
           Dugme.Caption := T('BTN_IPTAL');
         Dugmeler := Dugmeler + [Dugme];

@@ -49,6 +49,13 @@ type
     FMenuAlan: string;
     { Sorgu parametrelerinin (:AD) son yazilan degerleri, "AD=deger"; bir sonraki calistirmada kutuya gelir. }
     FParametreler: TStringList;
+    { Elle islem (seritte Islem baslat): aciksa komutlar bunun icinde calisir, Commit/Rollback'e kadar kalici olmaz.
+      Kapaliyken (ya da hic baslatilmamissa) her komut eskisi gibi kendi isleminde hemen onaylanir. }
+    FIslem: TFDTransaction;
+    { Acik islemde CREATE/ALTER/DROP calisti: islem bitince agac yenilenir (onaylanmamis yapiyi agac goremez). }
+    FIslemdeYapi: Boolean;
+    function AktifIslem: TFDTransaction;
+    procedure IslemBittiyse;
     procedure SonucuBirak;
     function ParametreleriDoldur(var Komutlar: TArray<string>; out Ozet: string): Boolean;
     procedure FiltreSatiriDegisti(Sender: TObject);
@@ -96,6 +103,12 @@ type
     function TumMetin: string;
     function Baslik: string;
     procedure YazilariYenile;
+    { Elle islem acik mi (Commit ya da Rollback bekleniyor)? }
+    function IslemAcik: Boolean;
+    { Seritte "Islem baslat": bundan sonraki komutlar Commit/Rollback'e kadar onaylanmaz. }
+    procedure IslemBaslat;
+    { Seritte Commit (Onayla = True) ya da Rollback. Basarisiz olursa islem acik kalir (hata mesajda). }
+    procedure IslemiBitir(Onayla: Boolean);
   end;
 
 implementation
@@ -109,6 +122,13 @@ type
 destructor TSorguSekme.Destroy;
 begin
   SonucuBirak;
+  { Sekme acik islemle kapaniyorsa (soru ana pencerede sorulur; buraya gelmisse) hicbir sey sessizce onaylanmaz: geri alinir. }
+  if IslemAcik then
+    try
+      FIslem.Rollback;
+    except
+      { Baglanti kopmus olabilir; sunucu islemi zaten geri alir. }
+    end;
   FSatir.Free;
   FParametreler.Free;
   inherited;
@@ -191,6 +211,91 @@ begin
     Result := ExtractFileName(Dosya) + ' [' + BaglantiAd + ']'
   else
     Result := T('SEKME_SORGU') + ' ' + IntToStr(No) + ' [' + BaglantiAd + ']';
+  if IslemAcik then
+    Result := Result + T('SEKME_ISLEM_EKI');
+end;
+
+function TSorguSekme.IslemAcik: Boolean;
+begin
+  Result := (FIslem <> nil) and (FIslem.Connection <> nil) and FIslem.Active;
+end;
+
+{ Komutlarin calisacagi islem: elle islem aciksa o, degilse nil (komut kendi isleminde, otomatik onay). }
+function TSorguSekme.AktifIslem: TFDTransaction;
+begin
+  Result := nil;
+  if IslemAcik then
+    Result := FIslem;
+end;
+
+procedure TSorguSekme.IslemBaslat;
+var
+  Bag: TAcikBaglanti;
+begin
+  if IslemAcik then
+    Exit;
+  Bag := FbAcikBaglanti(BaglantiAd);
+  if Bag = nil then
+  begin
+    MesajYaz(TF('ERR_SORGU_BAGLANTI_YOK', [BaglantiAd]));
+    Exit;
+  end;
+  { Baglanti kapanip yeniden acildiysa eski islem nesnesi eski baglantiya aittir: yenisi kurulur. }
+  if (FIslem <> nil) and (FIslem.Connection <> Bag.Baglanti) then
+  begin
+    SonucuBirak;
+    FreeAndNil(FIslem);
+  end;
+  if FIslem = nil then
+    FIslem := ElleIslemOlustur(Bag, Self);
+  try
+    FIslem.StartTransaction;
+  except
+    on E: Exception do
+    begin
+      HataYaz(E);
+      Exit;
+    end;
+  end;
+  FIslemdeYapi := False;
+  MesajYaz(T('MSG_ISLEM_BASLADI') + sLineBreak + sLineBreak + TF('MSG_ISLEM_SQL', [ELLE_ISLEM_SQL]));
+  SatirSayisiniYaz;
+end;
+
+procedure TSorguSekme.IslemiBitir(Onayla: Boolean);
+begin
+  if not IslemAcik then
+    Exit;
+  try
+    if Onayla then
+      FIslem.Commit
+    else
+      FIslem.Rollback;
+  except
+    on E: Exception do
+    begin
+      { Islem acik kalir; kullanici Rollback'i deneyebilir. }
+      HataYaz(E);
+      SatirSayisiniYaz;
+      Exit;
+    end;
+  end;
+  if Onayla then
+    MesajYaz(T('MSG_ISLEM_ONAYLANDI') + sLineBreak + sLineBreak + TF('MSG_ISLEM_SQL', ['COMMIT']))
+  else
+    MesajYaz(T('MSG_ISLEM_GERI_ALINDI') + sLineBreak + sLineBreak + TF('MSG_ISLEM_SQL', ['ROLLBACK']));
+  IslemBittiyse;
+  SatirSayisiniYaz;
+end;
+
+{ Islem bittiyse (dugmeyle ya da betikteki COMMIT/ROLLBACK ile) ve icinde yapi degistiyse agac yenilenir. }
+procedure TSorguSekme.IslemBittiyse;
+begin
+  if IslemAcik or not FIslemdeYapi then
+    Exit;
+  FIslemdeYapi := False;
+  if Assigned(OnYapiDegisti) then
+    OnYapiDegisti(Self);
 end;
 
 { Sorgu > Kaydet / Farkli kaydet. Var olan dosyanin ustune yazmadan once Windows'un kendi
@@ -303,7 +408,7 @@ begin
   end;
   Sql := FiltreliSorguSql(FTemelSql, Kosul);
   try
-    Yeni := SorguCalistir(Bag, Sql);
+    Yeni := SorguCalistir(Bag, Sql, AktifIslem);
   except
     on E: Exception do
     begin
@@ -506,9 +611,12 @@ end;
 
 { Tek komut: sonuc izgarada, 500'er satir. }
 procedure TSorguSekme.TekKomutCalistir(Bag: TAcikBaglanti; const Sql: string);
+var
+  Islemde: Boolean;
 begin
+  Islemde := IslemAcik;
   try
-    FSonuc := SorguCalistir(Bag, Sql);
+    FSonuc := SorguCalistir(Bag, Sql, AktifIslem);
   except
     on E: Exception do
     begin
@@ -521,7 +629,10 @@ begin
   begin
     dsSonuc.DataSet := FSonuc.Sorgu;
     FGrid.YeniSonuc;
-    MesajYaz(TF('MSG_SORGU_SECIM', [FSonuc.Sure]));
+    if Islemde then
+      MesajYaz(TF('MSG_SORGU_SECIM_ISLEMDE', [FSonuc.Sure]))
+    else
+      MesajYaz(TF('MSG_SORGU_SECIM', [FSonuc.Sure]));
     { Filtre satiri yalniz SELECT sonucunda acilir (baska satir donduren komutlar filtre icin yeniden calistirilmaz). }
     FSatir.Temizle;
     FSatir.Esitle;
@@ -530,12 +641,19 @@ begin
     else
       FSatir.Etkin(False);
   end
+  else if Islemde and (FSonuc.Etkilenen >= 0) then
+    MesajYaz(TF('MSG_SORGU_DEGISTI_ISLEMDE', [FSonuc.Etkilenen, FSonuc.Sure]))
+  else if Islemde then
+    MesajYaz(TF('MSG_SORGU_TAMAM_ISLEMDE', [FSonuc.Sure]))
   else if FSonuc.Etkilenen >= 0 then
     MesajYaz(TF('MSG_SORGU_DEGISTI', [FSonuc.Etkilenen, FSonuc.Sure]))
   else
     MesajYaz(TF('MSG_SORGU_TAMAM', [FSonuc.Sure]));
   SatirSayisiniYaz;
-  if YapiKomutuMu(Sql) and Assigned(OnYapiDegisti) then
+  { Acik islemdeki yapi degisikligini agac henuz goremez: agac islem bitince yenilenir. }
+  if YapiKomutuMu(Sql) and Islemde then
+    FIslemdeYapi := True
+  else if YapiKomutuMu(Sql) and Assigned(OnYapiDegisti) then
     OnYapiDegisti(Self);
 end;
 
@@ -556,7 +674,11 @@ begin
     kdHata:
       Result := Result + TF('ERR_KOMUT_HATASI', [No, Kayit.Hata]) + sLineBreak + T('AYRINTI') + ': ' + Kayit.Ayrinti;
   else
-    if Kayit.SatirVar then
+    if Kayit.Tur = ktCommit then
+      Result := Result + TF('MSG_KOMUT_COMMIT', [No])
+    else if Kayit.Tur = ktRollback then
+      Result := Result + TF('MSG_KOMUT_ROLLBACK', [No])
+    else if Kayit.SatirVar then
       Result := Result + TF('MSG_KOMUT_SATIRI_SECIM', [No, Kayit.Sure])
     else if Kayit.Etkilenen >= 0 then
       Result := Result + TF('MSG_KOMUT_SATIRI_DEGISTI', [No, Kayit.Etkilenen, Kayit.Sure])
@@ -572,16 +694,26 @@ var
   Kayitlar: TList<TKomutKaydi>;
   i: Integer;
   Metin: string;
-  YapiDegisti: Boolean;
+  YapiDegisti, ElleVar: Boolean;
 begin
   Kayitlar := TList<TKomutKaydi>.Create;
   YapiDegisti := False;
+  ElleVar := False;
   try
-    FSonuc := BetikCalistir(Bag, Komutlar, Kayitlar);
-    { Hata sonrasi durulsa bile oncesinde calisan CREATE/ALTER/DROP kalicidir (her komut ayri onaylanir). }
+    FSonuc := BetikCalistir(Bag, Komutlar, Kayitlar, AktifIslem);
+    { Hata sonrasi durulsa bile oncesinde calisan CREATE/ALTER/DROP kalicidir (her komut ayri onaylanir).
+      Elle islemde calistiysa islem bitince (COMMIT/ROLLBACK ya da dugme) agac yenilenir. }
     for i := 0 to Kayitlar.Count - 1 do
       if (Kayitlar[i].Durum = kdCalisti) and YapiKomutuMu(Kayitlar[i].Komut) then
-        YapiDegisti := True;
+      begin
+        if Kayitlar[i].ElleIslem then
+          FIslemdeYapi := True
+        else
+          YapiDegisti := True;
+      end;
+    for i := 0 to Kayitlar.Count - 1 do
+      if Kayitlar[i].ElleIslem then
+        ElleVar := True;
     Metin := '';
     { Hata varsa hata satiri (ve Ayrinti) kutunun en ustunde olur; sonra durma notu, sonra oncekiler. }
     if (Kayitlar.Count > 0) and (Kayitlar.Last.Durum = kdHata) then
@@ -592,7 +724,14 @@ begin
         Metin := Metin + KayitSatiri(i + 1, Kayitlar[i]) + sLineBreak;
     if (Kayitlar.Count > 0) and (Kayitlar.Last.Durum = kdDurdu) then
       Metin := Metin + TF('MSG_KOMUT_DURDU', [Length(Komutlar) - Kayitlar.Count]) + sLineBreak;
-    MesajYaz(Metin + T('MSG_COKLU_ONAY_NOTU'));
+    { Son not: islem aciksa onun durumu; betikteki COMMIT/ROLLBACK islemi bitirdiyse o satir zaten anlatir;
+      hic elle islem yoksa eskisi gibi "her komut ayri onaylandi". }
+    if IslemAcik then
+      MesajYaz(Metin + T('MSG_ISLEM_ACIK_NOTU'))
+    else if ElleVar then
+      MesajYaz(TrimRight(Metin))
+    else
+      MesajYaz(Metin + T('MSG_COKLU_ONAY_NOTU'));
   finally
     Kayitlar.Free;
   end;
@@ -608,6 +747,8 @@ begin
   SatirSayisiniYaz;
   if YapiDegisti and Assigned(OnYapiDegisti) then
     OnYapiDegisti(Self);
+  { Betikteki COMMIT/ROLLBACK islemi bitirdiyse icinde degisen yapi icin agac yenilenir. }
+  IslemBittiyse;
 end;
 
 { Komutlarda :AD parametresi varsa degerleri pencerede sorar ve yazinin icine koyar (bkz. uParametre).

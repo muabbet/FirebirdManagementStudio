@@ -26,6 +26,8 @@ uses
 const
   ILK_SATIR_SAYISI = 100;
   SATIR_PARCASI = 500;
+  { Elle islemin SQL karsiligi (FireDAC'in varsayilani: READ COMMITTED, kilitte beklemez); mesaj alaninda gosterilir. }
+  ELLE_ISLEM_SQL = 'SET TRANSACTION READ WRITE NO WAIT ISOLATION LEVEL READ COMMITTED RECORD_VERSION';
 
 type
   { Bir sorgu sekmesinin son sonucu. Sekme sonucu serbest birakinca sorgu kapanir. }
@@ -54,6 +56,8 @@ type
     Hata: string;
     Ayrinti: string;
     OncekiSonucKapandi: Boolean;
+    { Komut elle acilan islemin icinde calisti (COMMIT/ROLLBACK ise o islemi bitirdi). }
+    ElleIslem: Boolean;
   end;
 
 { Tablonun TUM satirlarini okuyan komut (CSV disa aktarma bunu yeniden calistirir). Filtre doluysa yalniz kosula uyan
@@ -110,8 +114,13 @@ function KolonOzetiSql(const Tablo, Alan: string; Kapsam: TOzetKapsami; const Fi
 { Filtreye uyan satirlarda kolonun ozeti, hesap sunucuda yapilir. Hata olursa istisna firlar. }
 function KolonOzeti(Bag: TAcikBaglanti; const Tablo, Alan: string; Kapsam: TOzetKapsami; const Filtre: string): TKolonOzeti;
 
-{ Yazilan komutu calistirir. Hata olursa istisna firlar, cagiran HataMetniniCevir ile gosterir. }
-function SorguCalistir(Bag: TAcikBaglanti; const Sql: string): TSorguSonucu;
+{ Yazilan komutu calistirir. Hata olursa istisna firlar, cagiran HataMetniniCevir ile gosterir.
+  Islem verilmezse komut kendi isleminde calisir ve hemen onaylanir (otomatik). Islem verilirse (sorgu sekmesinin
+  elle acilan islemi) komut onun icinde calisir, onaylanmaz; Commit ya da Rollback'i sekme yapar. }
+function SorguCalistir(Bag: TAcikBaglanti; const Sql: string; Islem: TFDTransaction = nil): TSorguSonucu;
+
+{ Sorgu sekmesinin elle islemi: otomatik onaylamaz, kendiliginden baslamaz ve bitmez. Baslatilmamis doner. }
+function ElleIslemOlustur(Bag: TAcikBaglanti; Sahip: TComponent): TFDTransaction;
 
 { Komut tehlikeliyse dil anahtarini ('ONAY_SORGU_...') verir, degilse bos doner. }
 function TehlikeliSorguUyarisi(const Sql: string): string;
@@ -125,12 +134,13 @@ function KomutlaraBol(const Metin: string): TArray<string>;
 function KomutTuruBul(const Komut: string): TKomutTuru;
 
 { Komutlari sirayla calistirir, ilk hatada durur. Her komut icin Kayitlar'a bir satir eklenir.
-  COMMIT ve isql komutlari atlanir, ROLLBACK'te durulur. Donen deger son SELECT'in sonucudur
+  COMMIT ve isql komutlari atlanir, ROLLBACK'te durulur. Islem verilmis ve aciksa (elle islem) COMMIT onu onaylar,
+  ROLLBACK geri alir (isql gibi); ondan sonraki komutlar yine otomatik onaylanir. Donen deger son SELECT'in sonucudur
   (SELECT yoksa nil); onu cagiran serbest birakir. DDL komutundan (ALTER, DROP, RECREATE) once
   tutulan SELECT sonucu kapatilir (nesne kullanimda kalmasin) ve kayda yazilir; DML'de tutulur.
   Hata istisna olarak firlamaz, kayda yazilir. }
 function BetikCalistir(Bag: TAcikBaglanti; const Komutlar: TArray<string>;
-  Kayitlar: TList<TKomutKaydi>): TSorguSonucu;
+  Kayitlar: TList<TKomutKaydi>; Islem: TFDTransaction = nil): TSorguSonucu;
 
 { Yazi tek bir komut mu? }
 function TekKomutMu(const Sql: string): Boolean;
@@ -414,18 +424,33 @@ begin
   end;
 end;
 
-function SorguCalistir(Bag: TAcikBaglanti; const Sql: string): TSorguSonucu;
+function ElleIslemOlustur(Bag: TAcikBaglanti; Sahip: TComponent): TFDTransaction;
+begin
+  Result := TFDTransaction.Create(Sahip);
+  Result.Connection := Bag.Baglanti;
+  Result.Options.AutoCommit := False;
+  Result.Options.AutoStart := False;
+  Result.Options.AutoStop := False;
+end;
+
+function SorguCalistir(Bag: TAcikBaglanti; const Sql: string; Islem: TFDTransaction = nil): TSorguSonucu;
 var
   Saat: TStopwatch;
 begin
   Result := TSorguSonucu.Create;
   try
-    Result.Islem := TFDTransaction.Create(nil);
-    Result.Islem.Connection := Bag.Baglanti;
-    Result.Islem.Options.AutoCommit := True;
     Result.Sorgu := TFDQuery.Create(nil);
     Result.Sorgu.Connection := Bag.Baglanti;
-    Result.Sorgu.Transaction := Result.Islem;
+    if Islem <> nil then
+      { Elle islem: sonuc islemi sahiplenmez (Result.Islem bos kalir), sekme tutar. }
+      Result.Sorgu.Transaction := Islem
+    else
+    begin
+      Result.Islem := TFDTransaction.Create(nil);
+      Result.Islem.Connection := Bag.Baglanti;
+      Result.Islem.Options.AutoCommit := True;
+      Result.Sorgu.Transaction := Result.Islem;
+    end;
     { Yazilan komut oldugu gibi gitsin: ':ad' parametre, '!ad' makro sayilmasin. }
     Result.Sorgu.ResourceOptions.ParamCreate := False;
     Result.Sorgu.ResourceOptions.MacroCreate := False;
@@ -457,11 +482,12 @@ begin
 end;
 
 function BetikCalistir(Bag: TAcikBaglanti; const Komutlar: TArray<string>;
-  Kayitlar: TList<TKomutKaydi>): TSorguSonucu;
+  Kayitlar: TList<TKomutKaydi>; Islem: TFDTransaction = nil): TSorguSonucu;
 var
   Kayit: TKomutKaydi;
   Sonuc: TSorguSonucu;
   Komut: string;
+  Acik: TFDTransaction;
 begin
   Result := nil;
   for Komut in Komutlar do
@@ -469,11 +495,37 @@ begin
     Kayit := Default(TKomutKaydi);
     Kayit.Komut := Copy(Trim(Komut), 1, 60);
     Kayit.Tur := KomutTuruBul(Komut);
+    { Elle islem acik mi? (Betikteki onceki bir COMMIT/ROLLBACK kapatmis olabilir.) }
+    Acik := nil;
+    if (Islem <> nil) and Islem.Active then
+      Acik := Islem;
     case Kayit.Tur of
-      ktCommit, ktIsql:
+      ktCommit, ktRollback:
+        if Acik = nil then
+        begin
+          if Kayit.Tur = ktCommit then
+            Kayit.Durum := kdAtlandi
+          else
+            Kayit.Durum := kdDurdu;
+        end
+        else
+          try
+            Kayit.ElleIslem := True;
+            if Kayit.Tur = ktCommit then
+              Acik.Commit
+            else
+              Acik.Rollback;
+            Kayit.Durum := kdCalisti;
+          except
+            on E: Exception do
+            begin
+              Kayit.Durum := kdHata;
+              Kayit.Hata := HataMetniniCevir(E);
+              Kayit.Ayrinti := E.Message;
+            end;
+          end;
+      ktIsql:
         Kayit.Durum := kdAtlandi;
-      ktRollback:
-        Kayit.Durum := kdDurdu;
       ktNormal:
         try
           if (Result <> nil) and KomutDDLMi(Komut) then
@@ -481,8 +533,9 @@ begin
             FreeAndNil(Result);
             Kayit.OncekiSonucKapandi := True;
           end;
-          Sonuc := SorguCalistir(Bag, Komut);
+          Sonuc := SorguCalistir(Bag, Komut, Acik);
           Kayit.Durum := kdCalisti;
+          Kayit.ElleIslem := Acik <> nil;
           Kayit.SatirVar := Sonuc.SatirVar;
           Kayit.Etkilenen := Sonuc.Etkilenen;
           Kayit.Sure := Sonuc.Sure;
