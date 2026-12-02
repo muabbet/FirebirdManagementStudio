@@ -1184,6 +1184,7 @@
   "INDEKS_ONER_YOK": "Für diese Abfrage gibt es keinen neuen Indexvorschlag.",
   "INDEKS_NEDEN_BAGLANTI": "Tabelle %s wird in dieser Abfrage über die Verbundspalte (JOIN) ohne Index durchsucht: %s.",
   "BTN_GECMIS": "Verlauf",
+  "BTN_BICIMLE": "SQL formatieren",
   "GECMIS_BASLIK": "SQL-Verlauf und häufig verwendete Abfragen",
   "GECMIS_SEKME_GECMIS": "Verlauf",
   "GECMIS_SEKME_SIK": "Favoriten",

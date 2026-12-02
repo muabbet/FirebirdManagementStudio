@@ -20,7 +20,7 @@ interface
 uses
   Winapi.Windows, System.SysUtils, System.Classes, System.Generics.Collections, Vcl.Controls, Vcl.Graphics, Vcl.ExtCtrls,
   SynEdit, SynEditTypes, SynHighlighterSQL, SynCompletionProposal,
-  uDil, uSorgu, uMetadata;
+  uDil, uSorgu, uMetadata, uBicimle;
 
 { Ctrl+/ icin: satirlarin hepsi (bos olanlar haric) "--" ile basliyorsa yorum kaldirilir ("-- " ya da "--"),
   degilse her dolu satirin basina "-- " eklenir. Bos satirlara dokunulmaz. }
@@ -78,6 +78,8 @@ type
     procedure NesneAdlariniVer(Liste: TStrings);
     { Secili satirlari (secim yoksa imlecin satirini) yorum yapar ya da yorumu kaldirir (Ctrl+/). Geri al ile donulur. }
     procedure YorumuDegistir;
+    { Secili yaziyi (secim yoksa tum yaziyi) SQL kurallarina gore duzenler (Ctrl+Shift+F). Geri al ile donulur. }
+    procedure Bicimle;
   end;
 
 implementation
@@ -274,6 +276,12 @@ procedure TSqlEditor.TusBasildi(Sender: TObject; var Key: Word; Shift: TShiftSta
 begin
   if not (ssCtrl in Shift) or (ssAlt in Shift) then
     Exit;
+  if (Key = Ord('F')) and (ssShift in Shift) then
+  begin
+    Bicimle;
+    Key := 0;
+    Exit;
+  end;
   if (Key = VK_OEM_2) or (Key = VK_DIVIDE) or ((Key = Ord('7')) and (ssShift in Shift)) then
   begin
     YorumuDegistir;
@@ -315,6 +323,32 @@ begin
   FEdit.SelText := Metin;
   FEdit.BlockBegin := BufferCoord(1, Bas);
   FEdit.BlockEnd := BufferCoord(Length(Yeni[High(Yeni)]) + 1, Son);
+end;
+
+procedure TSqlEditor.Bicimle;
+var
+  Eski, Yeni: string;
+  Son: Integer;
+begin
+  if FEdit.ReadOnly or (Trim(FEdit.Text) = '') then
+    Exit;
+  if FEdit.SelAvail then
+    Eski := FEdit.SelText
+  else
+    Eski := FEdit.Text;
+  Yeni := SqlBicimle(Eski, FAnahtarKelimeler);
+  { Secim satir sonuyla bitiyorsa o satir sonu korunur (sonraki satirla birlesmesin). }
+  if Eski.EndsWith(#10) then
+    Yeni := Yeni + sLineBreak;
+  if Yeni = Eski then
+    Exit;
+  if not FEdit.SelAvail then
+  begin
+    Son := FEdit.Lines.Count;
+    FEdit.BlockBegin := BufferCoord(1, 1);
+    FEdit.BlockEnd := BufferCoord(Length(FEdit.Lines[Son - 1]) + 1, Son);
+  end;
+  FEdit.SelText := Yeni;
 end;
 
 procedure TSqlEditor.NesneAdlariniVer(Liste: TStrings);

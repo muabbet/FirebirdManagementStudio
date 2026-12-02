@@ -90,6 +90,8 @@ type
     procedure PlanGoster;
     procedure IndeksOner(SqlYaz: TSqlGoster);
     procedure GecmisiAc;
+    { Editordeki yaziyi (secim varsa secimi) duzenler: Bicimle dugmesi ve Ctrl+Shift+F. }
+    procedure Bicimle;
     { Editordeki yaziyi .sql dosyasina yazar. Farkli ya da dosyasi yoksa once dosya adi sorulur.
       Yazildiysa True doner (ana pencere sekme basligini yeniler). }
     function SqlKaydet(Farkli: Boolean): Boolean;
@@ -859,6 +861,12 @@ begin
 end;
 
 { Gecmis dugmesi: SQL gecmisi / sik kullanilanlar penceresi; secilen sorgu editorun sonuna eklenir (mevcut yazi silinmez). }
+procedure TSorguSekme.Bicimle;
+begin
+  FEditor.Bicimle;
+  FEditor.OdakVer;
+end;
+
 procedure TSorguSekme.GecmisiAc;
 var
   Secilen, Mevcut: string;

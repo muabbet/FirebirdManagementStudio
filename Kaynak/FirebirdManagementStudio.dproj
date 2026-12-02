@@ -96,6 +96,7 @@
         <DCCReference Include="uMetadata.pas"/>
         <DCCReference Include="uSorgu.pas"/>
         <DCCReference Include="uSonucGrid.pas"/>
+        <DCCReference Include="uBicimle.pas"/>
         <DCCReference Include="uEditor.pas"/>
         <DCCReference Include="uDDL.pas"/>
         <DCCReference Include="uAktar.pas"/>

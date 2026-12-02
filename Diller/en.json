@@ -1184,6 +1184,7 @@
   "INDEKS_ONER_YOK": "There is no new index suggestion for this query.",
   "INDEKS_NEDEN_BAGLANTI": "Table %s is scanned without an index through the join (JOIN) column in this query: %s.",
   "BTN_GECMIS": "History",
+  "BTN_BICIMLE": "Format SQL",
   "GECMIS_BASLIK": "SQL history and favorite queries",
   "GECMIS_SEKME_GECMIS": "History",
   "GECMIS_SEKME_SIK": "Favorites",

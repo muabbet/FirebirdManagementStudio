@@ -1184,6 +1184,7 @@
   "INDEKS_ONER_YOK": "Bu sorgu için yeni index önerisi yok.",
   "INDEKS_NEDEN_BAGLANTI": "%s tablosu bu sorguda birleştirme (JOIN) kolonu üzerinden index'siz taranıyor: %s.",
   "BTN_GECMIS": "Geçmiş",
+  "BTN_BICIMLE": "Biçimlendir",
   "GECMIS_BASLIK": "SQL geçmişi ve sık kullanılan sorgular",
   "GECMIS_SEKME_GECMIS": "Geçmiş",
   "GECMIS_SEKME_SIK": "Sık kullanılanlar",

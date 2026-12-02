@@ -20,6 +20,7 @@ uses
   uMetadata in 'uMetadata.pas',
   uSorgu in 'uSorgu.pas',
   uSonucGrid in 'uSonucGrid.pas',
+  uBicimle in 'uBicimle.pas',
   uEditor in 'uEditor.pas',
   uDDL in 'uDDL.pas',
   uAktar in 'uAktar.pas',
