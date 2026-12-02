@@ -21,6 +21,7 @@ uses
   uSorgu in 'uSorgu.pas',
   uSonucGrid in 'uSonucGrid.pas',
   uBicimle in 'uBicimle.pas',
+  fBulDegistir in 'fBulDegistir.pas',
   uEditor in 'uEditor.pas',
   uDDL in 'uDDL.pas',
   uAktar in 'uAktar.pas',

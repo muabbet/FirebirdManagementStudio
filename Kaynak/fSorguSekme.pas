@@ -11,7 +11,7 @@ uses
   Winapi.Windows, Winapi.Messages, System.SysUtils, System.Classes, System.Generics.Collections, Data.DB, Vcl.Controls, Vcl.Forms, Vcl.ExtCtrls,
   Vcl.StdCtrls, Vcl.Grids, Vcl.DBGrids, Vcl.Dialogs, Vcl.Menus,
   FireDAC.Comp.Client,
-  uDil, uPaket, uOnay, uBaglanti, uMetadata, uSorgu, uEditor, uSonucGrid, uCokluSorgu, uAktar, fCsvAktar, uKullanici, fIndeksOner, uSorguGecmisi, fGecmis, uFiltreSatiri, uSqlDosya, uParametre, fParametre, fKayitKarti;
+  uDil, uPaket, uOnay, uBaglanti, uMetadata, uSorgu, uEditor, uSonucGrid, uCokluSorgu, uAktar, fCsvAktar, uKullanici, fIndeksOner, uSorguGecmisi, fGecmis, uFiltreSatiri, uSqlDosya, uParametre, fParametre, fKayitKarti, fBulDegistir;
 
 type
   TSorguSekme = class(TFrame)
@@ -92,6 +92,8 @@ type
     procedure GecmisiAc;
     { Editordeki yaziyi (secim varsa secimi) duzenler: Bicimle dugmesi ve Ctrl+Shift+F. }
     procedure Bicimle;
+    { Bul ve degistir penceresini bu sekmenin editoru icin acar (Ctrl+F / Ctrl+H ile ayni). }
+    procedure BulDegistir;
     { Editordeki yaziyi .sql dosyasina yazar. Farkli ya da dosyasi yoksa once dosya adi sorulur.
       Yazildiysa True doner (ana pencere sekme basligini yeniler). }
     function SqlKaydet(Farkli: Boolean): Boolean;
@@ -865,6 +867,11 @@ procedure TSorguSekme.Bicimle;
 begin
   FEditor.Bicimle;
   FEditor.OdakVer;
+end;
+
+procedure TSorguSekme.BulDegistir;
+begin
+  fBulDegistir.BulDegistirGoster(FEditor);
 end;
 
 procedure TSorguSekme.GecmisiAc;

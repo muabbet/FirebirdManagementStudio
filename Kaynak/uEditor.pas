@@ -19,7 +19,7 @@ interface
 
 uses
   Winapi.Windows, System.SysUtils, System.Classes, System.Generics.Collections, Vcl.Controls, Vcl.Graphics, Vcl.ExtCtrls,
-  SynEdit, SynEditTypes, SynHighlighterSQL, SynCompletionProposal,
+  SynEdit, SynEditTypes, SynEditSearch, SynHighlighterSQL, SynCompletionProposal,
   uDil, uSorgu, uMetadata, uBicimle;
 
 { Ctrl+/ icin: satirlarin hepsi (bos olanlar haric) "--" ile basliyorsa yorum kaldirilir ("-- " ya da "--"),
@@ -35,6 +35,7 @@ type
   private
     FEdit: TSynEdit;
     FRenk: TSynSQLSyn;
+    FArama: TSynEditSearch;
     FOneri: TSynCompletionProposal;
     FAnahtarKelimeler: TStringList;
     FNesneAdlari: TStringList;
@@ -80,7 +81,23 @@ type
     procedure YorumuDegistir;
     { Secili yaziyi (secim yoksa tum yaziyi) SQL kurallarina gore duzenler (Ctrl+Shift+F). Geri al ile donulur. }
     procedure Bicimle;
+    { Secili yazi (yoksa bos). }
+    function SeciliMetin: string;
+    { Aranani imlecten sonra bulup secer; sona gelince bastan devam eder. Bulunduysa True. }
+    function Bul(const Aranan: string; BuyukKucuk, TumKelime: Boolean): Boolean;
+    { Secili yazida ilk eslesmeyi Yeni ile degistirir, sonra siradakini bulur. Degistirildiyse True. }
+    function Degistir(const Aranan, Yeni: string; BuyukKucuk, TumKelime: Boolean): Boolean;
+    { Tum metinde (birden cok satir seciliyse yalniz secimde) degistirir; kac yer degistigini verir.
+      Geri al (Ctrl+Z) hepsini tek adimda geri alir. }
+    function TumunuDegistir(const Aranan, Yeni: string; BuyukKucuk, TumKelime: Boolean): Integer;
   end;
+
+  { Bul ve degistir penceresini acan yordam; uygulama acilirken fBulDegistir.BulDegistirGoster atanir
+    (editor formu bilmez). Atanmazsa Ctrl+F / Ctrl+H bir sey yapmaz. }
+  TBulDegistirGoster = procedure(Editor: TSqlEditor);
+
+var
+  BulDegistirGoster: TBulDegistirGoster;
 
 implementation
 
@@ -137,7 +154,9 @@ begin
   FKolonlar := TObjectDictionary<string, TStringList>.Create([doOwnsValues]);
   FRenk := TSynSQLSyn.Create(Self);
   FRenk.SQLDialect := sqlInterbase6;
+  FArama := TSynEditSearch.Create(Self);
   FEdit := TSynEdit.Create(Self);
+  FEdit.SearchEngine := FArama;
   FEdit.Parent := Ust;
   FEdit.Align := alClient;
   FEdit.Font.Name := 'Consolas';
@@ -282,6 +301,13 @@ begin
     Key := 0;
     Exit;
   end;
+  { Ctrl+F (bul) ve Ctrl+H (degistir) ayni pencereyi acar. }
+  if ((Key = Ord('F')) or (Key = Ord('H'))) and not (ssShift in Shift) and Assigned(BulDegistirGoster) then
+  begin
+    BulDegistirGoster(Self);
+    Key := 0;
+    Exit;
+  end;
   if (Key = VK_OEM_2) or (Key = VK_DIVIDE) or ((Key = Ord('7')) and (ssShift in Shift)) then
   begin
     YorumuDegistir;
@@ -349,6 +375,55 @@ begin
     FEdit.BlockEnd := BufferCoord(Length(FEdit.Lines[Son - 1]) + 1, Son);
   end;
   FEdit.SelText := Yeni;
+end;
+
+function AramaSecenekleri(BuyukKucuk, TumKelime: Boolean): TSynSearchOptions;
+begin
+  Result := [];
+  if BuyukKucuk then
+    Include(Result, ssoMatchCase);
+  if TumKelime then
+    Include(Result, ssoWholeWord);
+end;
+
+function TSqlEditor.SeciliMetin: string;
+begin
+  Result := FEdit.SelText;
+end;
+
+function TSqlEditor.Bul(const Aranan: string; BuyukKucuk, TumKelime: Boolean): Boolean;
+var
+  Secenek: TSynSearchOptions;
+begin
+  Secenek := AramaSecenekleri(BuyukKucuk, TumKelime);
+  Result := FEdit.SearchReplace(Aranan, '', Secenek) > 0;
+  { Sona kadar bulunamadiysa bastan bir kez daha bakilir. }
+  if not Result then
+    Result := FEdit.SearchReplace(Aranan, '', Secenek + [ssoEntireScope]) > 0;
+end;
+
+function TSqlEditor.Degistir(const Aranan, Yeni: string; BuyukKucuk, TumKelime: Boolean): Boolean;
+begin
+  Result := False;
+  if FEdit.ReadOnly then
+    Exit;
+  if FEdit.SelAvail then
+    Result := FEdit.SearchReplace(Aranan, Yeni,
+      AramaSecenekleri(BuyukKucuk, TumKelime) + [ssoReplace, ssoSelectedOnly, ssoEntireScope]) > 0;
+  Bul(Aranan, BuyukKucuk, TumKelime);
+end;
+
+function TSqlEditor.TumunuDegistir(const Aranan, Yeni: string; BuyukKucuk, TumKelime: Boolean): Integer;
+var
+  Secenek: TSynSearchOptions;
+begin
+  Result := 0;
+  if FEdit.ReadOnly then
+    Exit;
+  Secenek := AramaSecenekleri(BuyukKucuk, TumKelime) + [ssoReplace, ssoReplaceAll, ssoEntireScope];
+  if FEdit.SelAvail and (FEdit.BlockBegin.Line <> FEdit.BlockEnd.Line) then
+    Include(Secenek, ssoSelectedOnly);
+  Result := FEdit.SearchReplace(Aranan, Yeni, Secenek);
 end;
 
 procedure TSqlEditor.NesneAdlariniVer(Liste: TStrings);

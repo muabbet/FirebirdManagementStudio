@@ -16,7 +16,7 @@ uses
   Vcl.ImageCollection, Vcl.Clipbrd,
   uDil, uIkon, uSerit, uOnay, uBaglanti, uMetadata, uSorgu, uDDL, fBaglanti, fMetinSor, fMetadataCikar, fYedek,
   fTabloSekme, fSorguSekme, fKullanicilar, fProsedurSekme, fGeneratorDeger, uProsedur, uNesneYonet, uYetki, fYetkiler, fCokluSorgu, fTopluGuncelle, fTabloListe, fSemaFark, fHakkinda, uYonetici, uYedekPlan, fYedekPlan, fVeritabaniOzellik, fTabloKopya, fAktifBaglanti, fTabloTasarim, fBakim, uKlonla, uYedek, fIlerleme, fIndeksOner, uAra, fAra, uSqlDosya, uDokuman, fVeriFark, uGuncelleme, uUygulama,
-  uTetikleyiciDurum, uAciklama, uOturum;
+  uTetikleyiciDurum, uAciklama, uOturum, uEditor, fBulDegistir;
 
 type
   TAgacTuru = (atKlasor, atBaglanti, atDal, atNesne);
@@ -121,6 +121,7 @@ type
     procedure btnIndeksOnerClick(Sender: TObject);
     procedure btnGecmisClick(Sender: TObject);
     procedure btnBicimleClick(Sender: TObject);
+    procedure btnBulClick(Sender: TObject);
     procedure btnSqlAcClick(Sender: TObject);
     procedure btnSqlKaydetClick(Sender: TObject);
     procedure btnSqlFarkliKaydetClick(Sender: TObject);
@@ -213,6 +214,7 @@ type
     btnIndeksOner: TSeritDugmesi;
     btnGecmis: TSeritDugmesi;
     btnBicimle: TSeritDugmesi;
+    btnBul: TSeritDugmesi;
     btnSqlAc: TSeritDugmesi;
     btnSqlKaydet: TSeritDugmesi;
     btnSqlFarkliKaydet: TSeritDugmesi;
@@ -372,6 +374,8 @@ var
   Uyari: string;
 begin
   FOgeler := TObjectList<TAgacOgesi>.Create(True);
+  { Editorde Ctrl+F / Ctrl+H bu pencereyi acar (editor formu bilmez). }
+  uEditor.BulDegistirGoster := fBulDegistir.BulDegistirGoster;
   FAyrintiAcik := True;
   OnCloseQuery := FormKapanirken;
   DilYukle(SonKullanilanDil);
@@ -597,6 +601,7 @@ begin
   btnIndeksOner := FSerit.Ekle('GRUP_SORGU', 'BTN_INDEKS_ONER', IKON_PLAN, btnIndeksOnerClick);
   btnGecmis := FSerit.Ekle('GRUP_SORGU', 'BTN_GECMIS', IKON_SORGU, btnGecmisClick);
   btnBicimle := FSerit.Ekle('GRUP_SORGU', 'BTN_BICIMLE', IKON_SORGU, btnBicimleClick);
+  btnBul := FSerit.Ekle('GRUP_SORGU', 'BTN_BUL_DEGISTIR', IKON_SORGU, btnBulClick);
   btnSqlAc := FSerit.Ekle('GRUP_SORGU', 'BTN_SQL_AC', IKON_SORGU, btnSqlAcClick);
   btnSqlKaydet := FSerit.Ekle('GRUP_SORGU', 'BTN_SQL_KAYDET', IKON_SORGU, btnSqlKaydetClick);
   btnSqlFarkliKaydet := FSerit.Ekle('GRUP_SORGU', 'BTN_SQL_FARKLI_KAYDET', IKON_SORGU, btnSqlFarkliKaydetClick);
@@ -935,6 +940,7 @@ begin
   btnIndeksOner.Enabled := AktifSorguSekmesi <> nil;
   btnGecmis.Enabled := AktifSorguSekmesi <> nil;
   btnBicimle.Enabled := AktifSorguSekmesi <> nil;
+  btnBul.Enabled := AktifSorguSekmesi <> nil;
   btnSqlAc.Enabled := Bag <> nil;
   btnSqlKaydet.Enabled := AktifSorguSekmesi <> nil;
   btnSqlFarkliKaydet.Enabled := AktifSorguSekmesi <> nil;
@@ -3194,6 +3200,13 @@ procedure TfrmAna.btnBicimleClick(Sender: TObject);
 begin
   if AktifSorguSekmesi <> nil then
     AktifSorguSekmesi.Bicimle;
+end;
+
+{ Sorgu > Bul / Degistir: aktif sorgu editoru icin pencere (Ctrl+F ve Ctrl+H ile ayni). }
+procedure TfrmAna.btnBulClick(Sender: TObject);
+begin
+  if AktifSorguSekmesi <> nil then
+    AktifSorguSekmesi.BulDegistir;
 end;
 
 procedure TfrmAna.btnPlanClick(Sender: TObject);
