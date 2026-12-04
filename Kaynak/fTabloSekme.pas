@@ -357,10 +357,17 @@ begin
     Sonuc.Add(Deger);
 end;
 
+{ Duzeltme kipinde filtre degistirilemez; ustteki filtre kutusu gizlenir, yeri durum yazisina kalir (yoksa yazi "D..."
+  diye kesiliyordu). Kip kapaninca kutu "Duzenle" dugmesinin soluna geri konur. Kolon altindaki satir gorunur ama kapali. }
 procedure TTabloSekme.FiltreKutusunuAyarla;
 begin
-  edtFiltre.Enabled := FDuzelt = nil;
-  btnFiltreKaldir.Enabled := FDuzelt = nil;
+  edtFiltre.Visible := FDuzelt = nil;
+  btnFiltreKaldir.Visible := (FDuzelt = nil) and (TamFiltre <> '');
+  if FDuzelt = nil then
+  begin
+    edtFiltre.Left := btnDuzenle.Left - edtFiltre.Width;
+    btnFiltreKaldir.Left := edtFiltre.Left - btnFiltreKaldir.Width;
+  end;
   FSatir.Etkin(FDuzelt = nil);
 end;
 
