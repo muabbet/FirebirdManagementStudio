@@ -15,7 +15,7 @@ uses
   Vcl.Menus, Vcl.ImgList, Vcl.VirtualImageList, Vcl.BaseImageCollection,
   Vcl.ImageCollection, Vcl.Clipbrd,
   uDil, uIkon, uSerit, uOnay, uBaglanti, uMetadata, uSorgu, uDDL, fBaglanti, fMetinSor, fMetadataCikar, fYedek,
-  fTabloSekme, fSorguSekme, fKullanicilar, fProsedurSekme, fGeneratorDeger, uProsedur, uNesneYonet, uYetki, fYetkiler, fCokluSorgu, fTopluGuncelle, fTabloListe, fSemaFark, fHakkinda, uYonetici, uYedekPlan, fYedekPlan, fVeritabaniOzellik, fTabloKopya, fAktifBaglanti, fTabloTasarim, fBakim, uKlonla, uYedek, fIlerleme, fIndeksOner, uAra, fAra, uSqlDosya, uDokuman, fVeriFark, uGuncelleme, uUygulama,
+  fTabloSekme, fSorguSekme, fKullanicilar, fProsedurSekme, fGeneratorDeger, uProsedur, uNesneYonet, uYetki, fYetkiler, fCokluSorgu, fTopluGuncelle, fTabloListe, fSemaFark, fHakkinda, uYonetici, uYedekPlan, fYedekPlan, fVeritabaniOzellik, fBoyut, fTabloKopya, fAktifBaglanti, fTabloTasarim, fBakim, uKlonla, uYedek, fIlerleme, fIndeksOner, uAra, fAra, uSqlDosya, uDokuman, fVeriFark, uGuncelleme, uUygulama,
   uTetikleyiciDurum, uAciklama, uOturum, uEditor, fBulDegistir;
 
 type
@@ -135,6 +135,7 @@ type
     procedure btnAraClick(Sender: TObject);
     procedure btnDokumanClick(Sender: TObject);
     procedure btnVeriFarkiClick(Sender: TObject);
+    procedure btnBoyutClick(Sender: TObject);
     procedure btnYenileClick(Sender: TObject);
     procedure cmbDilChange(Sender: TObject);
     procedure btnYoneticiClick(Sender: TObject);
@@ -228,6 +229,7 @@ type
     btnAra: TSeritDugmesi;
     btnDokuman: TSeritDugmesi;
     btnVeriFarki: TSeritDugmesi;
+    btnBoyut: TSeritDugmesi;
     FDilKodlari: TArray<string>;
     FOgeler: TObjectList<TAgacOgesi>;
     FSurukleNode: TTreeNode;
@@ -616,6 +618,7 @@ begin
   btnAra := FSerit.Ekle('GRUP_YONETIM', 'BTN_ARA', IKON_PLAN, btnAraClick);
   btnDokuman := FSerit.Ekle('GRUP_YONETIM', 'BTN_DOKUMAN', IKON_METADATA, btnDokumanClick);
   btnVeriFarki := FSerit.Ekle('GRUP_YONETIM', 'BTN_VERI_FARKI', IKON_PLAN, btnVeriFarkiClick);
+  btnBoyut := FSerit.Ekle('GRUP_YONETIM', 'BTN_BOYUT', IKON_VERITABANI, btnBoyutClick);
   btnKullanicilar.ShowHint := True;
   btnAyrinti := FSerit.Ekle('GRUP_GORUNUM', 'BTN_AYRINTI_KAPAT', IKON_VIEW, btnAyrintiClick);
   btnTumKapat := FSerit.Ekle('GRUP_GORUNUM', 'BTN_TUM_KAPAT', IKON_KAPAT, btnTumKapatClick);
@@ -953,6 +956,7 @@ begin
   btnAra.Enabled := Bag <> nil;
   btnDokuman.Enabled := Bag <> nil;
   btnVeriFarki.Enabled := Bag <> nil;
+  btnBoyut.Enabled := Bag <> nil;
   { Kullanicilar: yalniz acik ve sunucu kipindeki baglantida; gomulu baglantida gerekce arac ipucunda. }
   btnKullanicilar.Enabled := (Bag <> nil) and KullaniciYetenekleri(Bag).YonetimVar;
   if (Bag <> nil) and not KullaniciYetenekleri(Bag).YonetimVar then
@@ -3267,6 +3271,18 @@ begin
   Bag := FbAcikBaglanti(OgeAl(SeciliBaglantiDugmesi).BaglantiAd);
   if Bag <> nil then
     VeritabaniOzellikPenceresiniGoster(Bag, SqlMesajiYaz, memSonuc.Lines);
+end;
+
+{ Yonetim > Boyut: dosya boyutu ve tablo basina kayit/kolon/index sayisi (yalniz okur) }
+procedure TfrmAna.btnBoyutClick(Sender: TObject);
+var
+  Bag: TAcikBaglanti;
+begin
+  if SeciliBaglantiDugmesi = nil then
+    Exit;
+  Bag := FbAcikBaglanti(OgeAl(SeciliBaglantiDugmesi).BaglantiAd);
+  if Bag <> nil then
+    BoyutPenceresiniGoster(Bag);
 end;
 
 procedure TfrmAna.btnBakimClick(Sender: TObject);

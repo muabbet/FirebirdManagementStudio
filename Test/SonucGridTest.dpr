@@ -97,6 +97,19 @@ begin
   Sonuc.SecimiKopyala(Basliklarla);
 end;
 
+function TumuKopyala(Sonuc: TSonucGrid; Basliklarla: Boolean): Integer;
+var
+  i: Integer;
+begin
+  for i := 1 to DENEME do
+    try
+      Exit(Sonuc.TumunuKopyala(Basliklarla));
+    except
+      Sleep(50);
+    end;
+  Result := Sonuc.TumunuKopyala(Basliklarla);
+end;
+
 procedure SatirEkle(Tablo: TFDMemTable; Id: Variant; const Ad: Variant; Tarih: Variant);
 begin
   Tablo.Append;
@@ -219,6 +232,20 @@ begin
     finally
       Atla.Free;
     end;
+
+    { Tumunu kopyala: secim aranmaz, butun satirlar; imlec yerinde kalir. }
+    Tablo.RecNo := 2;
+    Sayi := TumuKopyala(Sonuc, False);
+    Kontrol('Tumunu kopyala: 4 satir (secim olsa da)', (Sayi = 4) and
+      (Length(Pano.Split([#13#10], TStringSplitOptions.ExcludeEmpty)) = 4));
+    Kontrol('Tumunu kopyala: ilk satir sekmeyle ayrili', Pano.StartsWith('1'#9'Ali'#9));
+    Kontrol('Tumunu kopyala: imlec yerinde', Tablo.RecNo = 2);
+    Sayi := TumuKopyala(Sonuc, True);
+    Kontrol('Tumunu basliklarla: baslik + 4 satir', (Sayi = 4) and Pano.StartsWith('ID'#9'AD'#9'TARIH'#9'VERI'#13#10'1'#9) and
+      (Length(Pano.Split([#13#10], TStringSplitOptions.ExcludeEmpty)) = 5));
+    Tablo.EmptyDataSet;
+    PanoYaz('X');
+    Kontrol('Bos sonucta pano degismez', (TumuKopyala(Sonuc, True) = 0) and (Pano = 'X'));
 
     Kontrol('Suzgec: bos her seye uyar', AgacAdiUyar('STOK', '  '));
     Kontrol('Suzgec: kucuk harf bulur', AgacAdiUyar('CARI_STOK', 'stok'));

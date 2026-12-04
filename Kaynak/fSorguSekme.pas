@@ -28,6 +28,8 @@ type
     pmSonuc: TPopupMenu;
     miKopyala: TMenuItem;
     miBaslikliKopyala: TMenuItem;
+    miTumunuKopyala: TMenuItem;
+    miTumunuBaslikli: TMenuItem;
     miInListesi: TMenuItem;
     miKayitKarti: TMenuItem;
     procedure dsSonucDataChange(Sender: TObject; Field: TField);
@@ -36,6 +38,8 @@ type
     procedure miKopyalaClick(Sender: TObject);
     procedure miBaslikliKopyalaClick(Sender: TObject);
     procedure miInListesiClick(Sender: TObject);
+    procedure miTumunuKopyalaClick(Sender: TObject);
+    procedure miTumunuBaslikliClick(Sender: TObject);
     procedure miKayitKartiClick(Sender: TObject);
   private
     FEditor: TSqlEditor;
@@ -513,6 +517,10 @@ begin
     miInListesi.Caption := TF('GRID_IN_LISTESI', [FMenuAlan])
   else
     miInListesi.Caption := T('GRID_IN_LISTESI_KOLONSUZ');
+  miTumunuKopyala.Caption := T('GRID_TUMUNU_KOPYALA');
+  miTumunuBaslikli.Caption := T('GRID_TUMUNU_BASLIKLI');
+  miTumunuKopyala.Enabled := SonucVar;
+  miTumunuBaslikli.Enabled := SonucVar;
   miKopyala.Enabled := SonucVar;
   miBaslikliKopyala.Enabled := SonucVar;
   miInListesi.Enabled := FMenuAlan <> '';
@@ -535,6 +543,17 @@ end;
 procedure TSorguSekme.miBaslikliKopyalaClick(Sender: TObject);
 begin
   FGrid.SecimiKopyala(True);
+end;
+
+{ Yuklenmis satirlarin hepsi panoya (sunucudan yeni satir cekilmez); kac satir kopyalandigi mesaj alanina yazilir. }
+procedure TSorguSekme.miTumunuKopyalaClick(Sender: TObject);
+begin
+  MesajYaz(TF('MSG_TUMU_KOPYALANDI', [FGrid.TumunuKopyala(False)]));
+end;
+
+procedure TSorguSekme.miTumunuBaslikliClick(Sender: TObject);
+begin
+  MesajYaz(TF('MSG_TUMU_KOPYALANDI', [FGrid.TumunuKopyala(True)]));
 end;
 
 { Kolonun yuklenmis degerleri panoya: (1, 2, 3) ya da ('a', 'b'). Firebird sinirini asarsa uyarir. }

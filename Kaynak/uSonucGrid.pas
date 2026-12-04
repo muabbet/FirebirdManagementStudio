@@ -56,6 +56,9 @@ type
     { Sag tik "Kolonu IN listesi olarak kopyala": kolonun YUKLENMIS satirlardaki degerleri, tekrarsiz,
       ('a', 'b') ya da (1, 2) bicimiyle panoya. NULL alinmaz, yeni satir cekilmez. Kopyalanan deger sayisi doner. }
     function KolonuInListesiKopyala(const AlanAdi: string): Integer;
+    { Sag tik "Tumunu kopyala": YUKLENMIS satirlarin hepsi (secim aranmaz), sekmeyle ayrili; Basliklarla ise ilk satirda
+      kolon adlari. Sunucudan yeni satir cekilmez. Kopyalanan satir sayisi doner. }
+    function TumunuKopyala(Basliklarla: Boolean): Integer;
     { Tablo sekmesi sag tik "Satiri INSERT olarak kopyala": Ctrl+tikla secilen satirlar (secim yoksa aktif satir) birer
       INSERT INTO "Tablo" (...) VALUES (...); satiri olarak panoya. Atlanacak (hesaplanan, GENERATED ALWAYS) ve ikili BLOB
       kolonlari yazilmaz; ikili BLOB adlari AtlananIkili ile doner. Kopyalanan satir sayisi doner. }
@@ -473,6 +476,65 @@ begin
     end;
   end;
   Clipboard.AsText := Metin;
+end;
+
+function TSonucGrid.TumunuKopyala(Basliklarla: Boolean): Integer;
+var
+  Veri: TDataSet;
+  Yer: TBookmark;
+  Metin, Satir: string;
+  j: Integer;
+  EskiKip: TFDFetchMode;
+begin
+  Result := 0;
+  if (FGrid.DataSource = nil) or (FGrid.DataSource.DataSet = nil) or
+    not FGrid.DataSource.DataSet.Active then
+    Exit;
+  Veri := FGrid.DataSource.DataSet;
+  Metin := '';
+  if Basliklarla then
+  begin
+    for j := 0 to FGrid.Columns.Count - 1 do
+    begin
+      if j > 0 then
+        Metin := Metin + #9;
+      Metin := Metin + FGrid.Columns[j].FieldName;
+    end;
+    Metin := Metin + #13#10;
+  end;
+  { Yalniz yuklenmis satirlar: dolasirken sunucudan yeni satir cekilmesin. }
+  EskiKip := fmAll;
+  if Veri is TFDDataSet then
+  begin
+    EskiKip := TVeriErisim(Veri).FetchOptions.Mode;
+    TVeriErisim(Veri).FetchOptions.Mode := fmManual;
+  end;
+  Veri.DisableControls;
+  Yer := Veri.GetBookmark;
+  try
+    Veri.First;
+    while not Veri.Eof do
+    begin
+      Satir := '';
+      for j := 0 to FGrid.Columns.Count - 1 do
+      begin
+        if j > 0 then
+          Satir := Satir + #9;
+        Satir := Satir + KopyaMetni(FGrid.Columns[j].Field);
+      end;
+      Metin := Metin + Satir + #13#10;
+      Inc(Result);
+      Veri.Next;
+    end;
+    Veri.GotoBookmark(Yer);
+  finally
+    Veri.FreeBookmark(Yer);
+    Veri.EnableControls;
+    if Veri is TFDDataSet then
+      TVeriErisim(Veri).FetchOptions.Mode := EskiKip;
+  end;
+  if Result > 0 then
+    Clipboard.AsText := Metin;
 end;
 
 { ---------- Sag tik: kolonu IN listesi olarak kopyala ---------- }

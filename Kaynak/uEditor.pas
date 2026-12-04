@@ -52,6 +52,8 @@ type
     function NoktadanOnceAd: string;
     function TabloKolonlari(const Tablo: string): TStringList;
     procedure TusBasildi(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure SecimSatirlari(out Bas, Son: Integer);
+    procedure SatirlariYaz(Bas, Son: Integer; const Metin: string; YeniBas, YeniSon: Integer);
   public
     { Kolon onerisi icin gerekli; atanmazsa "ad." yazilinca liste acilmaz. }
     KolonGetirici: TKolonGetirici;
@@ -79,6 +81,10 @@ type
     procedure NesneAdlariniVer(Liste: TStrings);
     { Secili satirlari (secim yoksa imlecin satirini) yorum yapar ya da yorumu kaldirir (Ctrl+/). Geri al ile donulur. }
     procedure YorumuDegistir;
+    { Secili satirlari (secim yoksa imlecin satirini) altina cogaltir (Ctrl+D). Geri al ile donulur. }
+    procedure SatiriCogalt;
+    { Secili satirlari (secim yoksa imlecin satirini) bir satir yukari ya da asagi tasir (Alt+Yukari/Asagi). Geri al ile donulur. }
+    procedure SatiriTasi(Yukari: Boolean);
     { Secili yaziyi (secim yoksa tum yaziyi) SQL kurallarina gore duzenler (Ctrl+Shift+F). Geri al ile donulur. }
     procedure Bicimle;
     { Secili yazi (yoksa bos). }
@@ -293,8 +299,22 @@ end;
   Ctrl+Shift+7 SynEdit'te 7. yer imini koyardi; burada yorum isine verildi. }
 procedure TSqlEditor.TusBasildi(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
+  { Alt+Yukari / Alt+Asagi: satiri (ya da secili satirlari) tasir. }
+  if (Shift = [ssAlt]) and ((Key = VK_UP) or (Key = VK_DOWN)) then
+  begin
+    SatiriTasi(Key = VK_UP);
+    Key := 0;
+    Exit;
+  end;
   if not (ssCtrl in Shift) or (ssAlt in Shift) then
     Exit;
+  { Ctrl+D: satiri (ya da secili satirlari) altina cogaltir. }
+  if (Key = Ord('D')) and (Shift = [ssCtrl]) then
+  begin
+    SatiriCogalt;
+    Key := 0;
+    Exit;
+  end;
   if (Key = Ord('F')) and (ssShift in Shift) then
   begin
     Bicimle;
@@ -312,6 +332,107 @@ begin
   begin
     YorumuDegistir;
     Key := 0;
+  end;
+end;
+
+{ Secili satirlarin araligi; secim yoksa imlecin satiri. Secim bir sonraki satirin basinda bitiyorsa o satir dahil edilmez. }
+procedure TSqlEditor.SecimSatirlari(out Bas, Son: Integer);
+begin
+  if FEdit.SelAvail then
+  begin
+    Bas := FEdit.BlockBegin.Line;
+    Son := FEdit.BlockEnd.Line;
+    if (FEdit.BlockEnd.Char = 1) and (Son > Bas) then
+      Dec(Son);
+  end
+  else
+  begin
+    Bas := FEdit.CaretY;
+    Son := Bas;
+  end;
+  if Son > FEdit.Lines.Count then
+    Son := FEdit.Lines.Count;
+end;
+
+{ Bas..Son satirlarini Metin ile degistirir (secip yerine yazar; Geri al tek adimda doner). Sonra Yeni satir araligi secili kalir. }
+procedure TSqlEditor.SatirlariYaz(Bas, Son: Integer; const Metin: string; YeniBas, YeniSon: Integer);
+begin
+  FEdit.BlockBegin := BufferCoord(1, Bas);
+  FEdit.BlockEnd := BufferCoord(Length(FEdit.Lines[Son - 1]) + 1, Son);
+  FEdit.SelText := Metin;
+  FEdit.BlockBegin := BufferCoord(1, YeniBas);
+  FEdit.BlockEnd := BufferCoord(Length(FEdit.Lines[YeniSon - 1]) + 1, YeniSon);
+end;
+
+procedure TSqlEditor.SatiriCogalt;
+var
+  Bas, Son, i, X: Integer;
+  Secimli: Boolean;
+  Metin: string;
+begin
+  if FEdit.ReadOnly or (FEdit.Lines.Count = 0) then
+    Exit;
+  Secimli := FEdit.SelAvail;
+  X := FEdit.CaretX;
+  SecimSatirlari(Bas, Son);
+  Metin := '';
+  for i := Bas to Son do
+    Metin := Metin + sLineBreak + FEdit.Lines[i - 1];
+  { Son satirin altina eklenir: Metin zaten satir sonuyla basliyor. Secim yokken SynEdit yaziyi imlece koyar;
+    bu yuzden once imlec satir sonuna alinir. }
+  FEdit.CaretXY := BufferCoord(Length(FEdit.Lines[Son - 1]) + 1, Son);
+  FEdit.BlockBegin := FEdit.CaretXY;
+  FEdit.BlockEnd := FEdit.BlockBegin;
+  FEdit.SelText := Metin;
+  if Secimli then
+  begin
+    FEdit.BlockBegin := BufferCoord(1, Son + 1);
+    FEdit.BlockEnd := BufferCoord(Length(FEdit.Lines[Son + Son - Bas]) + 1, Son + Son - Bas + 1);
+  end
+  else
+  begin
+    FEdit.BlockBegin := BufferCoord(X, Son + 1);
+    FEdit.BlockEnd := FEdit.BlockBegin;
+    FEdit.CaretXY := BufferCoord(X, Son + 1);
+  end;
+end;
+
+procedure TSqlEditor.SatiriTasi(Yukari: Boolean);
+var
+  Bas, Son, X: Integer;
+  Secimli: Boolean;
+  Komsu, Blok: string;
+  i: Integer;
+begin
+  if FEdit.ReadOnly or (FEdit.Lines.Count = 0) then
+    Exit;
+  Secimli := FEdit.SelAvail;
+  X := FEdit.CaretX;
+  SecimSatirlari(Bas, Son);
+  if (Yukari and (Bas <= 1)) or (not Yukari and (Son >= FEdit.Lines.Count)) then
+    Exit;
+  Blok := '';
+  for i := Bas to Son do
+  begin
+    if i > Bas then
+      Blok := Blok + sLineBreak;
+    Blok := Blok + FEdit.Lines[i - 1];
+  end;
+  if Yukari then
+  begin
+    Komsu := FEdit.Lines[Bas - 2];
+    SatirlariYaz(Bas - 1, Son, Blok + sLineBreak + Komsu, Bas - 1, Son - 1);
+  end
+  else
+  begin
+    Komsu := FEdit.Lines[Son];
+    SatirlariYaz(Bas, Son + 1, Komsu + sLineBreak + Blok, Bas + 1, Son + 1);
+  end;
+  if not Secimli then
+  begin
+    FEdit.BlockBegin := BufferCoord(X, FEdit.BlockBegin.Line);
+    FEdit.BlockEnd := FEdit.BlockBegin;
+    FEdit.CaretXY := BufferCoord(X, FEdit.BlockBegin.Line);
   end;
 end;
 

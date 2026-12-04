@@ -572,5 +572,8 @@ object TabloSekme: TTabloSekme
     object miKayitKarti: TMenuItem
       OnClick = miKayitKartiClick
     end
+    object miCogalt: TMenuItem
+      OnClick = miCogaltClick
+    end
   end
 end

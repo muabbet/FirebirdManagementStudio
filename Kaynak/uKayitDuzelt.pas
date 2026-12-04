@@ -75,6 +75,8 @@ type
     function SilinecekSayisi: Integer;
     { Gridin sonuna bos bir yeni kayit ekler (bellekte; Kaydet'e kadar veritabanina gitmez). }
     procedure YeniKayit;
+    { Su anki kaydin degerleriyle yeni kayit ekler (anahtar, BLOB, hesaplanan ve GENERATED ALWAYS kolonlar bos kalir). }
+    procedure KaydiCogalt;
     { Bekleyen (kaydedilmemis) degisiklik yapilmis satir sayisi. }
     function BekleyenSayisi: Integer;
     { Onay penceresi icin: bekleyen UPDATE'lerin okunur metni (degerler yazi olarak). }
@@ -259,6 +261,28 @@ begin
     FVeri.Append;
   finally
     FEkleniyor := False;
+  end;
+end;
+
+procedure TKayitDuzelt.KaydiCogalt;
+var
+  Degerler: array of Variant;
+  Alan: TField;
+  i: Integer;
+begin
+  if FVeri.IsEmpty then
+    Exit;
+  SatiriBitir;
+  SetLength(Degerler, FVeri.FieldCount);
+  for i := 0 to FVeri.FieldCount - 1 do
+    Degerler[i] := FVeri.Fields[i].Value;
+  YeniKayit;
+  for i := 0 to FVeri.FieldCount - 1 do
+  begin
+    Alan := FVeri.Fields[i];
+    if AdVarMi(FKilitli, Alan.FieldName) or AdVarMi(FAnahtar, Alan.FieldName) then
+      Continue;
+    Alan.Value := Degerler[i];
   end;
 end;
 

@@ -97,6 +97,8 @@
         <DCCReference Include="uSorgu.pas"/>
         <DCCReference Include="uSonucGrid.pas"/>
         <DCCReference Include="uBicimle.pas"/>
+        <DCCReference Include="uBoyut.pas"/>
+        <DCCReference Include="fBoyut.pas"/>
         <DCCReference Include="fBulDegistir.pas"/>
         <DCCReference Include="uEditor.pas"/>
         <DCCReference Include="uDDL.pas"/>

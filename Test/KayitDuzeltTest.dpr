@@ -541,9 +541,97 @@ begin
   Kontrol('bosaltilan tabloya yeniden ekleme calisir', Oku('select ad from t_bos where id = 1') = 'yeni');
 end;
 
+{ Kaydi cogalt (7w-13): degerler kopyalanir; anahtar, BLOB, hesaplanan ve GENERATED ALWAYS kolonlar bos kalir. }
+procedure CogaltTesti;
+var
+  Veri: TFDQuery;
+  D: TKayitDuzelt;
+  Komutlar: TArray<string>;
+  Sonuc: TDuzeltSonucu;
+begin
+  Komut('CREATE TABLE T_COGALT (ID INTEGER NOT NULL PRIMARY KEY, AD VARCHAR(20), SAYI NUMERIC(9,2), TARIH DATE, ' +
+    'NOTU BLOB SUB_TYPE TEXT, HES COMPUTED BY (COALESCE(AD, ''-'') || ''!''))');
+  Komut('INSERT INTO T_COGALT (ID, AD, SAYI, TARIH, NOTU) VALUES (1, ''bir'', 1.25, ''2024-01-31'', ''not1'')');
+  Komut('INSERT INTO T_COGALT (ID, AD) VALUES (2, ''iki'')');
+  Veri := DuzeltilebilirVeriSorgusu(Bag, 'T_COGALT', 100, nil);
+  D := TKayitDuzelt.Create(Bag, 'T_COGALT', Veri, nil);
+  try
+    D.Ac;
+    Veri.Locate('ID', 1, []);
+    D.KaydiCogalt;
+    Kontrol('cogaltma yeni satir acar', Veri.State = dsInsert);
+    Kontrol('anahtar bos', Veri.FieldByName('ID').IsNull);
+    Kontrol('anahtar yeni kayitta yazilabilir', not Veri.FieldByName('ID').ReadOnly);
+    Kontrol('BLOB bos', Veri.FieldByName('NOTU').IsNull);
+    Kontrol('metin, sayi, tarih kopyalandi', (Veri.FieldByName('AD').AsString = 'bir') and
+      (Veri.FieldByName('SAYI').AsFloat = 1.25) and (Veri.FieldByName('TARIH').AsDateTime = EncodeDate(2024, 1, 31)));
+    Kontrol('veritabani henuz degismedi', Oku('select count(*) from t_cogalt') = '2');
+    Veri.FieldByName('ID').AsInteger := 3;
+    D.SatiriBitir;
+    Kontrol('1 bekleyen satir', D.BekleyenSayisi = 1);
+    Komutlar := D.OnayKomutlari;
+    Kontrol('onay metni 1 INSERT, BLOB ve hesaplanan yok', (Length(Komutlar) = 1) and
+      StartsText('INSERT INTO "T_COGALT" ("ID", "AD", "SAYI", "TARIH")', Komutlar[0]));
+    if Length(Komutlar) = 1 then
+      Cikti.Add('      ' + Komutlar[0]);
+    Sonuc := D.Kaydet;
+    Kontrol('cogaltilan kayit kaydedildi', Sonuc.Basarili);
+    if not Sonuc.Basarili then
+      Cikti.Add('      ' + Sonuc.Cumle + ' | ' + Sonuc.Ayrinti);
+    Kontrol('3 kayit, degerler ayni', Oku('select count(*) from t_cogalt where ad = ''bir'' and sayi = 1.25') = '2');
+    Kontrol('hesaplanan kolon sunucuda doldu', Oku('select hes from t_cogalt where id = 3') = 'bir!');
+    Kontrol('kaynak kayit degismedi (BLOB duruyor)', Oku('select notu from t_cogalt where id = 1') = 'not1');
+  finally
+    D.Free;
+    Veri.Free;
+  end;
+  { Kaydedilmemis degisikligi olan satir cogaltilir: ekrandaki deger kopyalanir. Bos kolonlar bos kalir. }
+  Veri := DuzeltilebilirVeriSorgusu(Bag, 'T_COGALT', 100, nil);
+  D := TKayitDuzelt.Create(Bag, 'T_COGALT', Veri, nil);
+  try
+    D.Ac;
+    Veri.Locate('ID', 2, []);
+    Veri.Edit;
+    Veri.FieldByName('AD').AsString := 'ekrandaki';
+    D.KaydiCogalt;
+    Kontrol('duzenlenen satirdan ekrandaki deger kopyalanir', Veri.FieldByName('AD').AsString = 'ekrandaki');
+    Kontrol('bos kolon bos kalir', Veri.FieldByName('SAYI').IsNull);
+    Veri.FieldByName('ID').AsInteger := 4;
+    D.SatiriBitir;
+    Kontrol('2 bekleyen (duzenleme + yeni)', D.BekleyenSayisi = 2);
+    D.GeriAl;
+    Kontrol('GeriAl ikisini de atar', (D.BekleyenSayisi = 0) and (Veri.RecordCount = 3));
+  finally
+    D.Free;
+    Veri.Free;
+  end;
+  { GENERATED ALWAYS: yalniz 4.0+ ile denenir }
+  if StrToIntDef(Copy(Bag.Surum, 1, Pos('.', Bag.Surum) - 1), 0) < 4 then
+    Exit;
+  Komut('CREATE TABLE T_HEP (ID INTEGER NOT NULL PRIMARY KEY, SIRA INTEGER GENERATED ALWAYS AS IDENTITY, AD VARCHAR(20))');
+  Komut('INSERT INTO T_HEP (ID, AD) VALUES (1, ''bir'')');
+  Veri := DuzeltilebilirVeriSorgusu(Bag, 'T_HEP', 100, nil);
+  D := TKayitDuzelt.Create(Bag, 'T_HEP', Veri, nil);
+  try
+    D.Ac;
+    D.KaydiCogalt;
+    Kontrol('GENERATED ALWAYS kolonu bos', Veri.FieldByName('SIRA').IsNull);
+    Veri.FieldByName('ID').AsInteger := 2;
+    D.SatiriBitir;
+    Sonuc := D.Kaydet;
+    Kontrol('GENERATED ALWAYS tabloda cogaltma kaydedilir', Sonuc.Basarili);
+    if not Sonuc.Basarili then
+      Cikti.Add('      ' + Sonuc.Cumle + ' | ' + Sonuc.Ayrinti);
+    Kontrol('sira sunucudan geldi', Oku('select sira from t_hep where id = 2') = '2');
+  finally
+    D.Free;
+    Veri.Free;
+  end;
+end;
+
 procedure DilAnahtarTesti;
 const
-  Anahtarlar: array[0..26] of string = ('MENU_TABLO_BOSALT', 'ONAY_BOSALT', 'BOSALT_AD_BASLIK', 'BOSALT_AD_ETIKET', 'ERR_BOSALT_AD_UYMADI', 'MSG_BOSALT_VAZGECILDI', 'MSG_BOSALT_ZATEN_BOS', 'MSG_BOSALT_YAPILDI', 'ERR_BOSALT_YAPILAMADI', 'MSG_BOSALT_GERI_ALINDI', 'BTN_KAYIT_SIL', 'ONAY_DUZ_SILINECEK', 'BTN_YENI_KAYIT', 'BTN_DUZENLE', 'BTN_DUZ_BITIR', 'BTN_GERI_AL', 'LBL_DUZ_DURUM',
+  Anahtarlar: array[0..27] of string = ('MENU_KAYIT_COGALT', 'MENU_TABLO_BOSALT', 'ONAY_BOSALT', 'BOSALT_AD_BASLIK', 'BOSALT_AD_ETIKET', 'ERR_BOSALT_AD_UYMADI', 'MSG_BOSALT_VAZGECILDI', 'MSG_BOSALT_ZATEN_BOS', 'MSG_BOSALT_YAPILDI', 'ERR_BOSALT_YAPILAMADI', 'MSG_BOSALT_GERI_ALINDI', 'BTN_KAYIT_SIL', 'ONAY_DUZ_SILINECEK', 'BTN_YENI_KAYIT', 'BTN_DUZENLE', 'BTN_DUZ_BITIR', 'BTN_GERI_AL', 'LBL_DUZ_DURUM',
     'ONAY_DUZ_ATIL', 'ONAY_DUZ_KAYDET', 'MSG_DUZ_DAHA_FAZLA', 'MSG_DUZ_DEGISIKLIK_YOK', 'MSG_DUZ_VAZGECILDI',
     'MSG_DUZ_TAMAM', 'ERR_DUZ_UYGULANAMADI', 'MSG_DUZ_GERI_ALINDI', 'ERR_DUZ_ANAHTAR_YOK', 'ERR_DUZ_SATIR_SAYISI');
 var
@@ -611,6 +699,8 @@ begin
       SilmeTesti;
       Cikti.Add('--- Bosaltma ---');
       BosaltTesti;
+      Cikti.Add('--- Cogaltma ---');
+      CogaltTesti;
       Cikti.Add('--- Dil anahtarlari ---');
       DilAnahtarTesti;
       FbBaglantiyiKes(Bag);

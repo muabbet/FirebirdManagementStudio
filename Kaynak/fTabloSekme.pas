@@ -71,6 +71,7 @@ type
     miOzet: TMenuItem;
     miInsertKopyala: TMenuItem;
     miKayitKarti: TMenuItem;
+    miCogalt: TMenuItem;
     dsKolonlar: TDataSource;
     dsVeri: TDataSource;
     dsIndeksler: TDataSource;
@@ -107,6 +108,7 @@ type
     procedure miOzetClick(Sender: TObject);
     procedure miInsertKopyalaClick(Sender: TObject);
     procedure miKayitKartiClick(Sender: TObject);
+    procedure miCogaltClick(Sender: TObject);
   private
     FVeriGrid: TSonucGrid;
     { Nil degilse kayit duzeltme kipi acik (Asama 4d). }
@@ -441,6 +443,30 @@ begin
   { Kayit karti: hucre ustunde, duzenleme kipi kapaliyken. }
   miKayitKarti.Caption := T('MENU_KAYIT_KARTI');
   miKayitKarti.Visible := miKullananlar.Visible;
+  { Kaydi cogalt: yalniz duzenleme kipinde, tiklanan satirin ustunde. }
+  miCogalt.Caption := T('MENU_KAYIT_COGALT');
+  miCogalt.Visible := (FDuzelt <> nil) and (dsVeri.DataSet <> nil) and dsVeri.DataSet.Active and (Koordinat.Y > 0) and
+    (Koordinat.X > 0) and (Koordinat.X <= gridVeri.Columns.Count);
+  if miCogalt.Visible then
+  begin
+    FDuzelt.SatiriBitir;
+    FDevamBekliyor := True;
+    try
+      dsVeri.DataSet.MoveBy(Koordinat.Y - TGridErisim(gridVeri).Row);
+    finally
+      FDevamBekliyor := False;
+    end;
+  end;
+end;
+
+{ Sag tik "Kaydi cogalt": tiklanan kaydin degerleriyle yeni bir kayit eklenir (bellekte; Kaydet'e kadar veritabanina gitmez).
+  Birincil anahtar, BLOB, hesaplanan ve GENERATED ALWAYS kolonlar bos kalir. }
+procedure TTabloSekme.miCogaltClick(Sender: TObject);
+begin
+  if FDuzelt = nil then
+    Exit;
+  FDuzelt.KaydiCogalt;
+  gridVeri.SetFocus;
 end;
 
 { Hucreye sag tik "Kayit karti": tiklanan kaydin kolonlari alt alta, ayri pencerede (yalniz okur).

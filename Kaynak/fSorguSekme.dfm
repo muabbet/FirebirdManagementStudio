@@ -115,6 +115,12 @@ object SorguSekme: TSorguSekme
     object miBaslikliKopyala: TMenuItem
       OnClick = miBaslikliKopyalaClick
     end
+    object miTumunuKopyala: TMenuItem
+      OnClick = miTumunuKopyalaClick
+    end
+    object miTumunuBaslikli: TMenuItem
+      OnClick = miTumunuBaslikliClick
+    end
     object miInListesi: TMenuItem
       OnClick = miInListesiClick
     end
