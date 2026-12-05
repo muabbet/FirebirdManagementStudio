@@ -3346,7 +3346,14 @@ begin
   begin
     { Ctrl+W: aktif sekmeyi kapatir (sag tik "Sekmeyi kapat" ile ayni). }
     Key := 0;
-    miSekmeKapatClick(nil);
+    { Sekme, tusu isleyen editorle birlikte yok olur; tus islemi bitmeden kapatilirsa program hata verir
+      (Access violation). Bu yuzden kapatma, tus isi bittikten sonraya birakilir. }
+    TThread.ForceQueue(nil,
+      procedure
+      begin
+        if not (csDestroying in ComponentState) then
+          miSekmeKapatClick(nil);
+      end);
   end;
 end;
 
