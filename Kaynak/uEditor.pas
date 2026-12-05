@@ -22,6 +22,17 @@ uses
   SynEdit, SynEditTypes, SynEditSearch, SynHighlighterSQL, SynCompletionProposal,
   uDil, uSorgu, uMetadata, uBicimle;
 
+const
+  EDITOR_YAZI_VARSAYILAN = 11;
+  EDITOR_YAZI_EN_KUCUK = 8;
+  EDITOR_YAZI_EN_BUYUK = 28;
+
+{ Butun SQL editorlerinin ortak yazi boyu. Veri klasorundeki editoryazi.txt'de saklanir; dosya yoksa ya da
+  bozuksa varsayilan kullanilir. }
+function EditorYaziBoyu: Integer;
+{ Boyu sinirlar icine ceker, saklar ve acik butun editorlere uygular. }
+procedure EditorYaziBoyunuAyarla(Boy: Integer);
+
 { Ctrl+/ icin: satirlarin hepsi (bos olanlar haric) "--" ile basliyorsa yorum kaldirilir ("-- " ya da "--"),
   degilse her dolu satirin basina "-- " eklenir. Bos satirlara dokunulmaz. }
 function YorumDegistir(const Satirlar: TArray<string>): TArray<string>;
@@ -52,6 +63,8 @@ type
     function NoktadanOnceAd: string;
     function TabloKolonlari(const Tablo: string): TStringList;
     procedure TusBasildi(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure FareTekerlegi(Sender: TObject; Shift: TShiftState; WheelDelta: Integer; MousePos: TPoint;
+      var Handled: Boolean);
     procedure SecimSatirlari(out Bas, Son: Integer);
     procedure SatirlariYaz(Bas, Son: Integer; const Metin: string; YeniBas, YeniSon: Integer);
   public
@@ -106,6 +119,73 @@ var
   BulDegistirGoster: TBulDegistirGoster;
 
 implementation
+
+uses
+  System.IOUtils;
+
+var
+  { 0 = henuz dosyadan okunmadi. }
+  GYaziBoyu: Integer;
+  { Acik editorler; yazi boyu degisince hepsi guncellenir. }
+  GEditorler: TList<TSqlEditor>;
+
+function YaziBoyuDosyasi: string;
+begin
+  Result := TPath.Combine(UygulamaVeriKlasoru, 'editoryazi.txt');
+end;
+
+function SinirIcinde(Boy: Integer): Integer;
+begin
+  Result := Boy;
+  if Result < EDITOR_YAZI_EN_KUCUK then
+    Result := EDITOR_YAZI_EN_KUCUK;
+  if Result > EDITOR_YAZI_EN_BUYUK then
+    Result := EDITOR_YAZI_EN_BUYUK;
+end;
+
+function EditorYaziBoyu: Integer;
+begin
+  if GYaziBoyu = 0 then
+  begin
+    GYaziBoyu := EDITOR_YAZI_VARSAYILAN;
+    try
+      if TFile.Exists(YaziBoyuDosyasi) then
+        GYaziBoyu := SinirIcinde(StrToIntDef(Trim(TFile.ReadAllText(YaziBoyuDosyasi)), EDITOR_YAZI_VARSAYILAN));
+    except
+      { Dosya okunamazsa varsayilan boyla devam edilir. }
+    end;
+  end;
+  Result := GYaziBoyu;
+end;
+
+procedure EditorYaziBoyunuAyarla(Boy: Integer);
+var
+  Editor: TSqlEditor;
+begin
+  Boy := SinirIcinde(Boy);
+  if Boy = EditorYaziBoyu then
+    Exit;
+  GYaziBoyu := Boy;
+  for Editor in GEditorler do
+    Editor.FEdit.Font.Size := Boy;
+  try
+    TFile.WriteAllText(YaziBoyuDosyasi, IntToStr(Boy));
+  except
+    { Saklanamazsa boy yalniz bu oturumda gecerli olur. }
+  end;
+end;
+
+{ Basilan tus "+" mi? Sayi tuslarindaki arti her klavyede ayni; ana klavyede yeri dile gore degisir
+  (Almanca ve ABD'de kendi tusu, Turkce'de Shift+4), bu yuzden etkin klavyeye sorulur. }
+function ArtiTusuMu(Key: Word; Shift: TShiftState): Boolean;
+var
+  Tarama: SmallInt;
+begin
+  if (Key = VK_ADD) or (Key = VK_OEM_PLUS) then
+    Exit(True);
+  Tarama := VkKeyScan('+');
+  Result := (Tarama <> -1) and (Key = Lo(Word(Tarama))) and ((ssShift in Shift) = (Hi(Word(Tarama)) and 1 <> 0));
+end;
 
 function YorumDegistir(const Satirlar: TArray<string>): TArray<string>;
 var
@@ -166,7 +246,9 @@ begin
   FEdit.Parent := Ust;
   FEdit.Align := alClient;
   FEdit.Font.Name := 'Consolas';
-  FEdit.Font.Size := 11;
+  FEdit.Font.Size := EditorYaziBoyu;
+  FEdit.OnMouseWheel := FareTekerlegi;
+  GEditorler.Add(Self);
   FEdit.Gutter.ShowLineNumbers := True;
   FEdit.Gutter.Color := TColor($F0F0F0);
   FEdit.Gutter.BorderColor := TColor($E0DCDA);
@@ -200,6 +282,8 @@ end;
 
 destructor TSqlEditor.Destroy;
 begin
+  if GEditorler <> nil then
+    GEditorler.Remove(Self);
   FKolonlar.Free;
   FNesneAdlari.Free;
   FAnahtarKelimeler.Free;
@@ -297,6 +381,19 @@ end;
 
 { Ctrl+/ (ABD klavyesi), Ctrl+Shift+7 (Turkce ve Almanca klavyede "/" Shift+7'dir) ya da Ctrl + sayi tusu "/".
   Ctrl+Shift+7 SynEdit'te 7. yer imini koyardi; burada yorum isine verildi. }
+{ Ctrl basiliyken fare tekerlegi yazi boyunu degistirir (yukari buyutur). }
+procedure TSqlEditor.FareTekerlegi(Sender: TObject; Shift: TShiftState; WheelDelta: Integer; MousePos: TPoint;
+  var Handled: Boolean);
+begin
+  if not (ssCtrl in Shift) then
+    Exit;
+  Handled := True;
+  if WheelDelta > 0 then
+    EditorYaziBoyunuAyarla(EditorYaziBoyu + 1)
+  else if WheelDelta < 0 then
+    EditorYaziBoyunuAyarla(EditorYaziBoyu - 1);
+end;
+
 procedure TSqlEditor.TusBasildi(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
   { Alt+Yukari / Alt+Asagi: satiri (ya da secili satirlari) tasir. }
@@ -308,6 +405,25 @@ begin
   end;
   if not (ssCtrl in Shift) or (ssAlt in Shift) then
     Exit;
+  { Ctrl+arti / Ctrl+eksi: yazi boyu; Ctrl+0: varsayilan boy. }
+  if ArtiTusuMu(Key, Shift) then
+  begin
+    EditorYaziBoyunuAyarla(EditorYaziBoyu + 1);
+    Key := 0;
+    Exit;
+  end;
+  if (Key = VK_SUBTRACT) or (Key = VK_OEM_MINUS) then
+  begin
+    EditorYaziBoyunuAyarla(EditorYaziBoyu - 1);
+    Key := 0;
+    Exit;
+  end;
+  if ((Key = Ord('0')) or (Key = VK_NUMPAD0)) and (Shift = [ssCtrl]) then
+  begin
+    EditorYaziBoyunuAyarla(EDITOR_YAZI_VARSAYILAN);
+    Key := 0;
+    Exit;
+  end;
   { Ctrl+D: satiri (ya da secili satirlari) altina cogaltir. }
   if (Key = Ord('D')) and (Shift = [ssCtrl]) then
   begin
@@ -623,4 +739,8 @@ begin
     Value := UpperCase(Value);
 end;
 
+initialization
+  GEditorler := TList<TSqlEditor>.Create;
+finalization
+  FreeAndNil(GEditorler);
 end.

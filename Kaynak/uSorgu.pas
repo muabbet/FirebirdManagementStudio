@@ -114,6 +114,16 @@ function KolonOzetiSql(const Tablo, Alan: string; Kapsam: TOzetKapsami; const Fi
 { Filtreye uyan satirlarda kolonun ozeti, hesap sunucuda yapilir. Hata olursa istisna firlar. }
 function KolonOzeti(Bag: TAcikBaglanti; const Tablo, Alan: string; Kapsam: TOzetKapsami; const Filtre: string): TKolonOzeti;
 
+{ Sorgu sonucu icin kolon ozeti: kaynak tablo yerine SELECT'in kendisi (turetilmis tablo). Islem verilirse
+  (sekmenin elle islemi) onun icinde okunur. Filtre, sonuc filtre satirinin kosuludur. }
+function SorguOzetiSql(const Sql, Alan: string; Kapsam: TOzetKapsami; const Filtre: string): string;
+function SorguOzeti(Bag: TAcikBaglanti; const Sql, Alan: string; Kapsam: TOzetKapsami; const Filtre: string;
+  Islem: TFDTransaction = nil): TKolonOzeti;
+{ Alanin turune gore neyin hesaplanacagi. }
+function OzetKapsami(Alan: TField): TOzetKapsami;
+{ Ozetin kullaniciya gosterilen tek satiri; Ad kolonun gorunen adidir. }
+function OzetMetni(const Ad: string; Kapsam: TOzetKapsami; const Ozet: TKolonOzeti; Filtreli: Boolean): string;
+
 { Yazilan komutu calistirir. Hata olursa istisna firlar, cagiran HataMetniniCevir ile gosterir.
   Islem verilmezse komut kendi isleminde calisir ve hemen onaylanir (otomatik). Islem verilirse (sorgu sekmesinin
   elle acilan islemi) komut onun icinde calisir, onaylanmaz; Commit ya da Rollback'i sekme yapar. }
@@ -157,6 +167,9 @@ function TabloAdiniBul(const Metin, Ad: string): string;
 function TirnakliAd(const Ad: string): string;
 
 implementation
+
+uses
+  uDil, uFiltre;
 
 function TirnakliAd(const Ad: string): string;
 begin
@@ -668,7 +681,8 @@ begin
   Result := 'SELECT COUNT(*) FROM ' + TirnakliAd(Tablo) + FiltreKosulu(Filtre);
 end;
 
-function KolonOzetiSql(const Tablo, Alan: string; Kapsam: TOzetKapsami; const Filtre: string): string;
+{ Kaynak: FROM sonrasina yazilacak metin (tirnakli tablo adi ya da parantezli SELECT). }
+function OzetSql(const Kaynak, Alan: string; Kapsam: TOzetKapsami; const Filtre: string): string;
 var
   Kolon: string;
 begin
@@ -678,10 +692,10 @@ begin
     Result := Result + ', MIN(' + Kolon + '), MAX(' + Kolon + ')';
   if Kapsam = okSayisal then
     Result := Result + ', SUM(' + Kolon + '), AVG(CAST(' + Kolon + ' AS DOUBLE PRECISION))';
-  Result := Result + ' FROM ' + TirnakliAd(Tablo) + FiltreKosulu(Filtre);
+  Result := Result + ' FROM ' + Kaynak + FiltreKosulu(Filtre);
 end;
 
-function KolonOzeti(Bag: TAcikBaglanti; const Tablo, Alan: string; Kapsam: TOzetKapsami; const Filtre: string): TKolonOzeti;
+function OzetOku(Bag: TAcikBaglanti; const Sql: string; Kapsam: TOzetKapsami; Islem: TFDTransaction): TKolonOzeti;
 var
   Sorgu: TFDQuery;
 begin
@@ -689,9 +703,16 @@ begin
   Sorgu := TFDQuery.Create(nil);
   try
     Sorgu.Connection := Bag.Baglanti;
+    if Islem <> nil then
+      Sorgu.Transaction := Islem;
     Sorgu.UpdateOptions.ReadOnly := True;
     Sorgu.FetchOptions.Mode := fmAll;
-    Sorgu.SQL.Text := KolonOzetiSql(Tablo, Alan, Kapsam, Filtre);
+    { Yazilan SQL oldugu gibi gider: FireDAC ':' ve '&' karakterlerini kendi isareti saymasin. }
+    Sorgu.ResourceOptions.ParamCreate := False;
+    Sorgu.ResourceOptions.MacroCreate := False;
+    Sorgu.ResourceOptions.ParamExpand := False;
+    Sorgu.ResourceOptions.MacroExpand := False;
+    Sorgu.SQL.Text := Sql;
     Sorgu.Open;
     Result.Kayit := Sorgu.Fields[0].AsLargeInt;
     Result.Dolu := Sorgu.Fields[1].AsLargeInt;
@@ -712,6 +733,49 @@ begin
   finally
     Sorgu.Free;
   end;
+end;
+
+function KolonOzetiSql(const Tablo, Alan: string; Kapsam: TOzetKapsami; const Filtre: string): string;
+begin
+  Result := OzetSql(TirnakliAd(Tablo), Alan, Kapsam, Filtre);
+end;
+
+function KolonOzeti(Bag: TAcikBaglanti; const Tablo, Alan: string; Kapsam: TOzetKapsami; const Filtre: string): TKolonOzeti;
+begin
+  Result := OzetOku(Bag, KolonOzetiSql(Tablo, Alan, Kapsam, Filtre), Kapsam, nil);
+end;
+
+function SorguOzetiSql(const Sql, Alan: string; Kapsam: TOzetKapsami; const Filtre: string): string;
+begin
+  { FiltreliSorguSql bos filtreyle yalniz sondaki ';' isaretini atar. }
+  Result := OzetSql('(' + sLineBreak + FiltreliSorguSql(Sql, '') + sLineBreak + ') FILTRELI_SONUC', Alan, Kapsam, Filtre);
+end;
+
+function SorguOzeti(Bag: TAcikBaglanti; const Sql, Alan: string; Kapsam: TOzetKapsami; const Filtre: string;
+  Islem: TFDTransaction): TKolonOzeti;
+begin
+  Result := OzetOku(Bag, SorguOzetiSql(Sql, Alan, Kapsam, Filtre), Kapsam, Islem);
+end;
+
+function OzetKapsami(Alan: TField): TOzetKapsami;
+begin
+  if SayisalAlanMi(Alan) then
+    Result := okSayisal
+  else if SiralanabilirMi(Alan) or MetinAlaniMi(Alan) then
+    Result := okAralik
+  else
+    Result := okSade;
+end;
+
+function OzetMetni(const Ad: string; Kapsam: TOzetKapsami; const Ozet: TKolonOzeti; Filtreli: Boolean): string;
+begin
+  Result := Ad + ': ' + TF('OZET_SATIR', [Ozet.Kayit, Ozet.Dolu, Ozet.Kayit - Ozet.Dolu]);
+  if Kapsam in [okAralik, okSayisal] then
+    Result := Result + ' ' + TF('OZET_ARALIK', [Ozet.EnKucuk, Ozet.EnBuyuk]);
+  if Kapsam = okSayisal then
+    Result := Result + ' ' + TF('OZET_SAYISAL', [Ozet.Toplam, Ozet.Ortalama]);
+  if Filtreli then
+    Result := Result + ' (' + T('LBL_FILTRELI') + ')';
 end;
 
 function TabloVerisiSql(const Tablo: string; SatirSayisi: Integer; const SiraAlan: string; Azalan: Boolean;

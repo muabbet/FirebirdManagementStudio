@@ -357,6 +357,44 @@ begin
   Kontrol('Ozet SQL: sade ozette SUM yok', Pos('SUM(', KolonOzetiSql('SIPARIS', 'ID', okSade, '')) = 0);
 end;
 
+{ Sorgu sonucunda kolon ozeti: kaynak SELECT'in kendisi (turetilmis tablo). }
+procedure SorguOzetiDene;
+const
+  SECIM = 'SELECT S.ID AS NUMARA, M.AD FROM SIPARIS S LEFT JOIN MUSTERI M ON M.ID = S.MUSTERI_ID ORDER BY 1;';
+var
+  O: TKolonOzeti;
+  Islem: TFDTransaction;
+  Sonuc: TSorguSonucu;
+begin
+  O := SorguOzeti(Bag, SECIM, 'NUMARA', okSayisal, '');
+  Kontrol('Sorgu ozeti sayi: 3 kayit, toplam 33', (O.Kayit = 3) and (O.Dolu = 3) and (O.Toplam = '33'));
+  O := SorguOzeti(Bag, SECIM, 'AD', okAralik, '');
+  Kontrol('Sorgu ozeti bos deger: 3 kayit, 2 dolu', (O.Kayit = 3) and (O.Dolu = 2) and (O.EnKucuk <> ''));
+  O := SorguOzeti(Bag, SECIM, 'NUMARA', okSayisal, '"NUMARA" > 10');
+  Kontrol('Sorgu ozeti filtreli: 2 kayit, toplam 23', (O.Kayit = 2) and (O.Toplam = '23'));
+  O := SorguOzeti(Bag, 'SELECT ID FROM SIPARIS -- son yorum', 'ID', okSayisal, '');
+  Kontrol('Sorgu ozeti: sonda yorum satiri', O.Toplam = '33');
+  O := SorguOzeti(Bag, 'SELECT FIRST 2 ID FROM SIPARIS ORDER BY ID', 'ID', okSayisal, '');
+  Kontrol('Sorgu ozeti: FIRST sinirina uyar', (O.Kayit = 2) and (O.Toplam = '21'));
+  O := SorguOzeti(Bag, 'SELECT ''a:b&c'' AS X FROM RDB$DATABASE', 'X', okAralik, '');
+  Kontrol('Sorgu ozeti: tirnak icinde : ve & aynen', O.EnKucuk = 'a:b&c');
+  Kontrol('Sorgu ozeti SQL: turetilmis tablo', Pos('FILTRELI_SONUC', SorguOzetiSql(SECIM, 'NUMARA', okSade, '')) > 0);
+  Islem := ElleIslemOlustur(Bag, nil);
+  try
+    Islem.StartTransaction;
+    Sonuc := SorguCalistir(Bag, 'INSERT INTO SIPARIS (ID, MUSTERI_ID) VALUES (99, NULL)', Islem);
+    Sonuc.Free;
+    O := SorguOzeti(Bag, 'SELECT ID FROM SIPARIS', 'ID', okSayisal, '', Islem);
+    Kontrol('Sorgu ozeti acik islemde: onaylanmamis kayit sayilir', (O.Kayit = 4) and (O.Toplam = '132'));
+    O := SorguOzeti(Bag, 'SELECT ID FROM SIPARIS', 'ID', okSayisal, '');
+    Kontrol('Sorgu ozeti islem disinda: onaylanmamis kayit sayilmaz', O.Kayit = 3);
+    Islem.Rollback;
+  finally
+    Islem.Free;
+  end;
+  Kontrol('Ozet metni: filtreli eki', Pos(T('LBL_FILTRELI'), OzetMetni('X', okSayisal, O, True)) > 0);
+end;
+
 var
   Tanim: TBaglantiTanimi;
   Klasor, Yol, CiktiYolu: string;
@@ -388,6 +426,7 @@ begin
       Kur;
       Dene;
       OzetDene;
+      SorguOzetiDene;
       AraDene;
       ScriptDene;
       CagriDene;

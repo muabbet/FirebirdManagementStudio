@@ -1,7 +1,7 @@
 { uSerit.pas - Ust sasedeki sekmeli serit (ribbon). Ucuncu parti bilesen yok, yalniz standart VCL.
 
   Ustte sekme satiri (her grup bir sekme), altinda secili sekmenin dugmeleri:
-  buyuk ikon ustte, yazi altta. Dugmenin genisligi yaziya gore uzar; cok uzun
+  ikon ustte, yazi altta (dar ekrana sigsin diye kucuk tutulur). Dugmenin genisligi yaziya gore uzar; cok uzun
   yazi iki satira bolunur. Dugmeler ve gruplar fAna.pas'ta Ekle ile siralanir, o
   siralama seridin tam tanimidir. Gizli sekmenin dugmeleri de vardir; Enabled
   durumlari fAna.DurumuGuncelle'den aynen guncellenir.
@@ -28,6 +28,7 @@ type
     FIkonBoyu: Integer;
     FEnFazlaYaziGenisligi: Integer;
     FBosluk: Integer;
+    FKenar: Integer;
     FUzerinde: Boolean;
     FBasili: Boolean;
     FBoyutDegisti: TNotifyEvent;
@@ -110,9 +111,10 @@ implementation
 
 const
   KENAR = 8;
-  IKON_BOYU = 32;
-  YAZI_GENISLIGI = 100;
-  DUGME_ARASI = 2;
+  IKON_BOYU = 24;
+  YAZI_GENISLIGI = 66;
+  DUGME_KENARI = 5;
+  DUGME_ARASI = 1;
 
 { ---------- TSeritDugmesi ---------- }
 
@@ -123,6 +125,7 @@ begin
   FIkonBoyu := MulDiv(IKON_BOYU, PPI, 96);
   FEnFazlaYaziGenisligi := MulDiv(YAZI_GENISLIGI, PPI, 96);
   FBosluk := MulDiv(KENAR, PPI, 96);
+  FKenar := MulDiv(DUGME_KENARI, PPI, 96);
 end;
 
 procedure TSeritDugmesi.Ayarla(const YaziAnahtari: string; IkonNo: Integer);
@@ -155,7 +158,8 @@ begin
   DrawText(Canvas.Handle, PChar(Caption), -1, Alan, DT_CALCRECT or DT_WORDBREAK or DT_CENTER);
   { Yazi her zaman iki satirlik yer ayirir, boylece tum dugmeler ayni yukseklikte olur. }
   YaziYuksekligi := 2 * Canvas.TextHeight('Ag');
-  Width := Max(Alan.Right, FIkonBoyu) + 2 * FBosluk;
+  { Tek ve uzun bir sozcuk bolunemez: DrawText genisligi ona gore buyutur, yazi kesilmez. }
+  Width := Max(Alan.Right, FIkonBoyu) + 2 * FKenar;
   Height := FBosluk div 2 + FIkonBoyu + FBosluk div 2 + YaziYuksekligi + FBosluk div 2;
   Invalidate;
 end;
@@ -211,7 +215,7 @@ begin
   Canvas.Font.Color := YaziRengi;
   Canvas.Brush.Style := bsClear;
   SetBkMode(Canvas.Handle, TRANSPARENT);
-  Alan := Rect(FBosluk div 2, FBosluk div 2 + FIkonBoyu + FBosluk div 2, Width - FBosluk div 2, Height);
+  Alan := Rect(FKenar div 2, FBosluk div 2 + FIkonBoyu + FBosluk div 2, Width - FKenar div 2, Height);
   DrawText(Canvas.Handle, PChar(Caption), -1, Alan, DT_WORDBREAK or DT_CENTER or DT_NOPREFIX);
 end;
 

@@ -498,7 +498,7 @@ var
   Alan: TField;
   Kapsam: TOzetKapsami;
   Ozet: TKolonOzeti;
-  Satir, Sql: string;
+  Sql: string;
 begin
   Bag := BaglantiAl;
   if (Bag = nil) or (FOzetAlan = '') or (dsVeri.DataSet = nil) then
@@ -506,12 +506,7 @@ begin
   Alan := dsVeri.DataSet.FindField(FOzetAlan);
   if Alan = nil then
     Exit;
-  if SayisalAlanMi(Alan) then
-    Kapsam := okSayisal
-  else if SiralanabilirMi(Alan) or MetinAlaniMi(Alan) then
-    Kapsam := okAralik
-  else
-    Kapsam := okSade;
+  Kapsam := OzetKapsami(Alan);
   Sql := KolonOzetiSql(TabloAdi, FOzetAlan, Kapsam, TamFiltre);
   try
     Ozet := KolonOzeti(Bag, TabloAdi, FOzetAlan, Kapsam, TamFiltre);
@@ -524,14 +519,7 @@ begin
       Exit;
     end;
   end;
-  Satir := TabloAdi + '.' + FOzetAlan + ': ' + TF('OZET_SATIR', [Ozet.Kayit, Ozet.Dolu, Ozet.Kayit - Ozet.Dolu]);
-  if Kapsam in [okAralik, okSayisal] then
-    Satir := Satir + ' ' + TF('OZET_ARALIK', [Ozet.EnKucuk, Ozet.EnBuyuk]);
-  if Kapsam = okSayisal then
-    Satir := Satir + ' ' + TF('OZET_SAYISAL', [Ozet.Toplam, Ozet.Ortalama]);
-  if TamFiltre <> '' then
-    Satir := Satir + ' (' + T('LBL_FILTRELI') + ')';
-  Yaz(Satir);
+  Yaz(OzetMetni(TabloAdi + '.' + FOzetAlan, Kapsam, Ozet, TamFiltre <> ''));
   if Assigned(SqlYaz) then
     SqlYaz([StringReplace(Sql, sLineBreak, ' ', [rfReplaceAll])]);
 end;

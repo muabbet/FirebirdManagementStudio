@@ -11,7 +11,7 @@ uses
   Winapi.Windows, Winapi.Messages, System.SysUtils, System.Classes, System.Generics.Collections, Data.DB, Vcl.Controls, Vcl.Forms, Vcl.ExtCtrls,
   Vcl.StdCtrls, Vcl.Grids, Vcl.DBGrids, Vcl.Dialogs, Vcl.Menus,
   FireDAC.Comp.Client,
-  uDil, uPaket, uOnay, uBaglanti, uMetadata, uSorgu, uEditor, uSonucGrid, uCokluSorgu, uAktar, fCsvAktar, uKullanici, fIndeksOner, uSorguGecmisi, fGecmis, uFiltreSatiri, uSqlDosya, uParametre, fParametre, fKayitKarti, fBulDegistir;
+  uDil, uPaket, uOnay, uBaglanti, uMetadata, uSorgu, uEditor, uSonucGrid, uCokluSorgu, uAktar, fCsvAktar, uKullanici, fIndeksOner, uSorguGecmisi, fGecmis, uFiltreSatiri, uSqlDosya, uParametre, fParametre, fKayitKarti, fBulDegistir, uFiltre;
 
 type
   TSorguSekme = class(TFrame)
@@ -32,6 +32,7 @@ type
     miTumunuBaslikli: TMenuItem;
     miInListesi: TMenuItem;
     miKayitKarti: TMenuItem;
+    miOzet: TMenuItem;
     procedure dsSonucDataChange(Sender: TObject; Field: TField);
     procedure btnDisaAktarClick(Sender: TObject);
     procedure pmSonucPopup(Sender: TObject);
@@ -41,6 +42,7 @@ type
     procedure miTumunuKopyalaClick(Sender: TObject);
     procedure miTumunuBaslikliClick(Sender: TObject);
     procedure miKayitKartiClick(Sender: TObject);
+    procedure miOzetClick(Sender: TObject);
   private
     FEditor: TSqlEditor;
     FGrid: TSonucGrid;
@@ -51,6 +53,8 @@ type
     FSatirKosulu: string;
     { Sag tik menusunun acildigi kolon (IN listesi icin); kolon ustunde degilse bos. }
     FMenuAlan: string;
+    { Sag tik bir kolon basligindaysa o kolon (kolon ozeti icin); degilse bos. }
+    FOzetAlan: string;
     { Sorgu parametrelerinin (:AD) son yazilan degerleri, "AD=deger"; bir sonraki calistirmada kutuya gelir. }
     FParametreler: TStringList;
     { Elle islem (seritte Islem baslat): aciksa komutlar bunun icinde calisir, Commit/Rollback'e kadar kalici olmaz.
@@ -497,6 +501,7 @@ var
   SonucVar: Boolean;
 begin
   FMenuAlan := '';
+  FOzetAlan := '';
   Veri := dsSonuc.DataSet;
   SonucVar := (Veri <> nil) and Veri.Active and not Veri.IsEmpty;
   Nokta := gridSonuc.ScreenToClient(Mouse.CursorPos);
@@ -510,7 +515,12 @@ begin
     end;
     if InListesineUygunMu(gridSonuc.Columns[Koordinat.X - 1].Field) then
       FMenuAlan := gridSonuc.Columns[Koordinat.X - 1].FieldName;
+    { Ozet yalniz basliga sag tiklayinca ve yeniden okunabilen tek SELECT sonucunda. }
+    if (Koordinat.Y = 0) and (FTemelSql <> '') and FiltreyeUygunMu(gridSonuc.Columns[Koordinat.X - 1].Field) then
+      FOzetAlan := gridSonuc.Columns[Koordinat.X - 1].FieldName;
   end;
+  miOzet.Caption := T('OZET_MENU');
+  miOzet.Visible := FOzetAlan <> '';
   miKopyala.Caption := T('GRID_KOPYALA');
   miBaslikliKopyala.Caption := T('GRID_BASLIKLI_KOPYALA');
   if FMenuAlan <> '' then
@@ -533,6 +543,41 @@ end;
 procedure TSorguSekme.miKayitKartiClick(Sender: TObject);
 begin
   KayitKartiGoster(Baslik, dsSonuc.DataSet);
+end;
+
+{ Kolon ozeti: hesap sunucuda, calistirilan SELECT'in tum satirlarinda (filtre satiri uygulanir). Yalniz okur. }
+procedure TSorguSekme.miOzetClick(Sender: TObject);
+var
+  Bag: TAcikBaglanti;
+  Alan: TField;
+  Kapsam: TOzetKapsami;
+  Ozet: TKolonOzeti;
+  Sql: string;
+begin
+  if (FOzetAlan = '') or (FTemelSql = '') or (dsSonuc.DataSet = nil) then
+    Exit;
+  Alan := dsSonuc.DataSet.FindField(FOzetAlan);
+  if Alan = nil then
+    Exit;
+  Bag := FbAcikBaglanti(BaglantiAd);
+  if Bag = nil then
+  begin
+    MesajYaz(TF('ERR_SORGU_BAGLANTI_YOK', [BaglantiAd]));
+    Exit;
+  end;
+  Kapsam := OzetKapsami(Alan);
+  Sql := SorguOzetiSql(FTemelSql, FOzetAlan, Kapsam, FSatirKosulu);
+  try
+    Ozet := SorguOzeti(Bag, FTemelSql, FOzetAlan, Kapsam, FSatirKosulu, AktifIslem);
+  except
+    on E: Exception do
+    begin
+      HataYaz(E);
+      MesajYaz(memMesaj.Text + sLineBreak + sLineBreak + Sql);
+      Exit;
+    end;
+  end;
+  MesajYaz(OzetMetni(FOzetAlan, Kapsam, Ozet, FSatirKosulu <> '') + sLineBreak + sLineBreak + Sql);
 end;
 
 procedure TSorguSekme.miKopyalaClick(Sender: TObject);

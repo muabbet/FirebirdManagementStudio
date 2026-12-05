@@ -323,6 +323,7 @@ type
     procedure SqlDosyalariniAc(const Yollar: TArray<string>);
     procedure SqlKaydet(Farkli: Boolean);
     function SekmeyiKaydetSor(Sayfa: TTabSheet): Boolean;
+    procedure SekmeKapat(Sayfa: TTabSheet);
     function KaydedilmemisleriSor(const BaglantiAd: string): Boolean;
     procedure FormKapanirken(Sender: TObject; var CanClose: Boolean);
     procedure ScriptAc(Dugme: TTreeNode);
@@ -3334,6 +3335,18 @@ begin
   begin
     Key := 0;
     PlaniGoster;
+  end
+  else if (Key = Ord('T')) and (Shift = [ssCtrl]) and btnYeniSorgu.Enabled then
+  begin
+    { Ctrl+T: yeni sorgu sekmesi. }
+    Key := 0;
+    YeniSorgu;
+  end
+  else if (Key = Ord('W')) and (Shift = [ssCtrl]) then
+  begin
+    { Ctrl+W: aktif sekmeyi kapatir (sag tik "Sekmeyi kapat" ile ayni). }
+    Key := 0;
+    miSekmeKapatClick(nil);
   end;
 end;
 
@@ -3783,12 +3796,16 @@ end;
 
 procedure TfrmAna.miSekmeKapatClick(Sender: TObject);
 begin
-  if pcCalisma.ActivePage = nil then
+  if pcCalisma.ActivePage <> nil then
+    SekmeKapat(pcCalisma.ActivePage);
+end;
+
+procedure TfrmAna.SekmeKapat(Sayfa: TTabSheet);
+begin
+  { Acik islem ya da dosyasi olan sorgu sekmesinde kaydedilmemis degisiklik varsa once sorulur. }
+  if not SekmeyiKaydetSor(Sayfa) then
     Exit;
-  { Dosyasi olan sorgu sekmesinde kaydedilmemis degisiklik varsa once sorulur. }
-  if not SekmeyiKaydetSor(pcCalisma.ActivePage) then
-    Exit;
-  pcCalisma.ActivePage.Free;
+  Sayfa.Free;
   DurumuGuncelle;
 end;
 
@@ -3825,16 +3842,20 @@ begin
     ((SekmeAl(Sayfa) <> nil) or (ListeSekmeAl(Sayfa) <> nil) or (KullanicilarAl(Sayfa) <> nil));
 end;
 
-{ Sag tikla basligina basilan sekme secilir; menu o sekme icin calisir. }
+{ Sag tikla basligina basilan sekme secilir; menu o sekme icin calisir. Orta tikla (tekerlek) sekme kapanir. }
 procedure TfrmAna.pcCalismaMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 var
   Sira: Integer;
 begin
-  if Button <> mbRight then
+  if not (Button in [mbRight, mbMiddle]) then
     Exit;
   Sira := pcCalisma.IndexOfTabAt(X, Y);
-  if Sira >= 0 then
-    pcCalisma.ActivePageIndex := Sira;
+  if Sira < 0 then
+    Exit;
+  if Button = mbRight then
+    pcCalisma.ActivePageIndex := Sira
+  else
+    SekmeKapat(pcCalisma.Pages[Sira]);
 end;
 
 { Fare bir baglantinin ustune gelince veritabani yolu ipucu olarak gorunur. }

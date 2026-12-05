@@ -127,5 +127,8 @@ object SorguSekme: TSorguSekme
     object miKayitKarti: TMenuItem
       OnClick = miKayitKartiClick
     end
+    object miOzet: TMenuItem
+      OnClick = miOzetClick
+    end
   end
 end
