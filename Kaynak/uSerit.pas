@@ -150,14 +150,19 @@ end;
 procedure TSeritDugmesi.YazilariYenile;
 var
   Alan: TRect;
-  YaziYuksekligi: Integer;
+  YaziGenisligi, YaziYuksekligi: Integer;
 begin
   Caption := T(FYaziAnahtari);
   Canvas.Font.Assign(Font);
-  Alan := Rect(0, 0, FEnFazlaYaziGenisligi, 0);
-  DrawText(Canvas.Handle, PChar(Caption), -1, Alan, DT_CALCRECT or DT_WORDBREAK or DT_CENTER);
   { Yazi her zaman iki satirlik yer ayirir, boylece tum dugmeler ayni yukseklikte olur. }
   YaziYuksekligi := 2 * Canvas.TextHeight('Ag');
+  { Yazi iki satira sigmiyorsa dugme sigana kadar genisletilir. }
+  YaziGenisligi := FEnFazlaYaziGenisligi;
+  repeat
+    Alan := Rect(0, 0, YaziGenisligi, 0);
+    DrawText(Canvas.Handle, PChar(Caption), -1, Alan, DT_CALCRECT or DT_WORDBREAK or DT_CENTER or DT_NOPREFIX);
+    Inc(YaziGenisligi, 4);
+  until (Alan.Bottom <= YaziYuksekligi) or (YaziGenisligi > 10 * FEnFazlaYaziGenisligi);
   { Tek ve uzun bir sozcuk bolunemez: DrawText genisligi ona gore buyutur, yazi kesilmez. }
   Width := Max(Alan.Right, FIkonBoyu) + 2 * FKenar;
   Height := FBosluk div 2 + FIkonBoyu + FBosluk div 2 + YaziYuksekligi + FBosluk div 2;
