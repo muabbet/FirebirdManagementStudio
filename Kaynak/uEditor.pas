@@ -379,13 +379,12 @@ begin
   FEdit.Text := Metin;
 end;
 
-{ Ctrl+/ (ABD klavyesi), Ctrl+Shift+7 (Turkce ve Almanca klavyede "/" Shift+7'dir) ya da Ctrl + sayi tusu "/".
-  Ctrl+Shift+7 SynEdit'te 7. yer imini koyardi; burada yorum isine verildi. }
 { Ctrl basiliyken fare tekerlegi yazi boyunu degistirir (yukari buyutur). }
 procedure TSqlEditor.FareTekerlegi(Sender: TObject; Shift: TShiftState; WheelDelta: Integer; MousePos: TPoint;
   var Handled: Boolean);
 begin
-  if not (ssCtrl in Shift) then
+  { Tekerlek mesajinda Ctrl bilgisi gelmezse diye Ctrl tusunun kendisine de bakilir. }
+  if not (ssCtrl in Shift) and (GetAsyncKeyState(VK_CONTROL) >= 0) then
     Exit;
   Handled := True;
   if WheelDelta > 0 then
@@ -394,6 +393,8 @@ begin
     EditorYaziBoyunuAyarla(EditorYaziBoyu - 1);
 end;
 
+{ Ctrl+/ (ABD klavyesi), Ctrl+Shift+7 (Turkce ve Almanca klavyede "/" Shift+7'dir) ya da Ctrl + sayi tusu "/".
+  Ctrl+Shift+7 SynEdit'te 7. yer imini koyardi; burada yorum isine verildi. }
 procedure TSqlEditor.TusBasildi(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
   { Alt+Yukari / Alt+Asagi: satiri (ya da secili satirlari) tasir. }
