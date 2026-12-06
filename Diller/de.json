@@ -1377,5 +1377,7 @@
   "ERR_DOGRULA_ACILMADI": "Die zurückgesicherte Datenbank konnte nicht geöffnet werden: %s",
   "PARAM_BASLIK": "Abfrageparameter",
   "PARAM_ACIKLAMA": "Die Abfrage enthält Parameter. Geben Sie die Werte ein: Zahlen werden unverändert übernommen, NULL bedeutet NULL, alles andere wird als Text in Anführungszeichen eingesetzt.",
-  "MSG_PARAM_SQL": "Parameter wurden eingesetzt, ausgeführte SQL:"
+  "MSG_PARAM_SQL": "Parameter wurden eingesetzt, ausgeführte SQL:",
+  "EDITOR_SATIRA_GIT_BASLIK": "Gehe zu Zeile",
+  "EDITOR_SATIRA_GIT_SORU": "Zeilennummer (1 - %d):"
 }

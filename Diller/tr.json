@@ -1377,5 +1377,7 @@
   "ERR_DOGRULA_ACILMADI": "Geri yüklenen veritabanı açılamadı: %s",
   "PARAM_BASLIK": "Sorgu parametreleri",
   "PARAM_ACIKLAMA": "Sorguda parametre var. Değerleri yazın: sayı olduğu gibi, NULL yazarsanız NULL, geri kalan her şey tırnaklı metin olarak yerine konur.",
-  "MSG_PARAM_SQL": "Parametreler yerine kondu, çalışan SQL:"
+  "MSG_PARAM_SQL": "Parametreler yerine kondu, çalışan SQL:",
+  "EDITOR_SATIRA_GIT_BASLIK": "Satıra git",
+  "EDITOR_SATIRA_GIT_SORU": "Satır numarası (1 - %d):"
 }

@@ -130,6 +130,56 @@ begin
     Ed.SatiriTasi(False);
     Kontrol('Sondaki bos satir korunur', Satirlar(Edit) = 'b|a||');
 
+    { Harf buyuklugu }
+    Yaz('select iI'#13#10'from t', 1, 1);
+    Ed.HarfBuyuklugu(True);
+    Kontrol('Secimsiz harf donusumu bir sey yapmaz', Satirlar(Edit) = 'select iI|from t|');
+    Sec(1, 1, 7, 1);
+    Kontrol('Ctrl+Shift+U tusu yutulur', Bas(Ord('U'), [ssCtrl, ssShift]));
+    Kontrol('Secili yazi buyur', Satirlar(Edit) = 'SELECT iI|from t|');
+    Kontrol('Secim korunur', Ed.SeciliMetin = 'SELECT');
+    Kontrol('Ctrl+U tusu yutulur', Bas(Ord('U'), [ssCtrl]));
+    Kontrol('Secili yazi kucuk olur', Satirlar(Edit) = 'select iI|from t|');
+    Edit.Undo;
+    Kontrol('Harf donusumu tek adimda geri alinir', Satirlar(Edit) = 'SELECT iI|from t|');
+    Sec(8, 1, 10, 1);
+    Ed.HarfBuyuklugu(True);
+    Kontrol('Turkce i harfi de I olur', Satirlar(Edit) = 'SELECT II|from t|');
+
+    { Satir silme }
+    Yaz(UC, 2, 2);
+    Kontrol('Ctrl+Shift+K tusu yutulur', Bas(Ord('K'), [ssCtrl, ssShift]));
+    Kontrol('Imlecin satiri silinir', Satirlar(Edit) = 'bir|uc|');
+    Kontrol('Imlec ayni sutunda, siradaki satirda', (Edit.CaretY = 2) and (Edit.CaretX = 2));
+    Edit.Undo;
+    Kontrol('Silme tek adimda geri alinir', Satirlar(Edit) = 'bir|iki|uc|');
+    Yaz(UC, 1, 3);
+    Ed.SatiriSil;
+    Kontrol('Son satir silinince bos satir kalmaz', Satirlar(Edit) = 'bir|iki|');
+    Yaz(UC, 1, 1);
+    Ed.SatiriSil;
+    Kontrol('Ilk satir silinir', Satirlar(Edit) = 'iki|uc|');
+    Yaz(UC, 1, 1);
+    Sec(2, 1, 2, 2);
+    Ed.SatiriSil;
+    Kontrol('Secili satirlar silinir', Satirlar(Edit) = 'uc|');
+    Yaz(UC, 1, 1);
+    Sec(1, 2, 3, 3);
+    Ed.SatiriSil;
+    Kontrol('Sondaki secili satirlar silinir', Satirlar(Edit) = 'bir|');
+    Yaz('tek', 2, 1);
+    Ed.SatiriSil;
+    Kontrol('Tek satir silinince editor bos', Trim(Edit.Text) = '');
+
+    { Satira git: sorulan metnin cozumu ve imlec }
+    Kontrol('Satir no: normal', SatirNoCoz(' 12 ', 50) = 12);
+    Kontrol('Satir no: fazlaysa son satir', SatirNoCoz('99', 50) = 50);
+    Kontrol('Satir no: yazi gecersiz', SatirNoCoz('abc', 50) = 0);
+    Kontrol('Satir no: sifir ve eksi gecersiz', (SatirNoCoz('0', 50) = 0) and (SatirNoCoz('-3', 50) = 0));
+    Yaz(UC, 1, 1);
+    Ed.SatiraGit(SatirNoCoz('3', Edit.Lines.Count));
+    Kontrol('Imlec 3. satira gider', Edit.CaretY = 3);
+
     { Salt okunur ve bos editor }
     Yaz(UC, 1, 2);
     Edit.ReadOnly := True;

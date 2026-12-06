@@ -1377,5 +1377,7 @@
   "ERR_DOGRULA_ACILMADI": "The restored database could not be opened: %s",
   "PARAM_BASLIK": "Query parameters",
   "PARAM_ACIKLAMA": "The query has parameters. Enter the values: numbers are used as they are, NULL means NULL, anything else is inserted as quoted text.",
-  "MSG_PARAM_SQL": "Parameters were filled in, executed SQL:"
+  "MSG_PARAM_SQL": "Parameters were filled in, executed SQL:",
+  "EDITOR_SATIRA_GIT_BASLIK": "Go to line",
+  "EDITOR_SATIRA_GIT_SORU": "Line number (1 - %d):"
 }

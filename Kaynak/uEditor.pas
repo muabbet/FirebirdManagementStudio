@@ -33,6 +33,9 @@ function EditorYaziBoyu: Integer;
 { Boyu sinirlar icine ceker, saklar ve acik butun editorlere uygular. }
 procedure EditorYaziBoyunuAyarla(Boy: Integer);
 
+{ Ctrl+G icin: yazilan metni satir numarasina cevirir; gecersizse 0, EnFazla'dan buyukse EnFazla doner. }
+function SatirNoCoz(const Metin: string; EnFazla: Integer): Integer;
+
 { Ctrl+/ icin: satirlarin hepsi (bos olanlar haric) "--" ile basliyorsa yorum kaldirilir ("-- " ya da "--"),
   degilse her dolu satirin basina "-- " eklenir. Bos satirlara dokunulmaz. }
 function YorumDegistir(const Satirlar: TArray<string>): TArray<string>;
@@ -98,6 +101,13 @@ type
     procedure SatiriCogalt;
     { Secili satirlari (secim yoksa imlecin satirini) bir satir yukari ya da asagi tasir (Alt+Yukari/Asagi). Geri al ile donulur. }
     procedure SatiriTasi(Yukari: Boolean);
+    { Secili yaziyi buyuk ya da kucuk harf yapar (Ctrl+Shift+U buyuk, Ctrl+U kucuk); secim yoksa bir sey yapmaz.
+      Harf donusumu dilden bagimsizdir (i hep I olur). Geri al ile donulur. }
+    procedure HarfBuyuklugu(Buyuk: Boolean);
+    { Secili satirlari (secim yoksa imlecin satirini) siler (Ctrl+Shift+K). Geri al ile donulur. }
+    procedure SatiriSil;
+    { Satir numarasini sorar, imleci oraya goturur (Ctrl+G). }
+    procedure SatiraGitSor;
     { Secili yaziyi (secim yoksa tum yaziyi) SQL kurallarina gore duzenler (Ctrl+Shift+F). Geri al ile donulur. }
     procedure Bicimle;
     { Secili yazi (yoksa bos). }
@@ -121,7 +131,7 @@ var
 implementation
 
 uses
-  System.IOUtils;
+  System.IOUtils, Vcl.Dialogs;
 
 var
   { 0 = henuz dosyadan okunmadi. }
@@ -221,6 +231,14 @@ begin
     else
       Result[i] := '-- ' + Satir;
   end;
+end;
+
+function SatirNoCoz(const Metin: string; EnFazla: Integer): Integer;
+begin
+  if not TryStrToInt(Trim(Metin), Result) or (Result < 1) then
+    Result := 0
+  else if Result > EnFazla then
+    Result := EnFazla;
 end;
 
 function KimlikKarakteri(C: Char): Boolean;
@@ -432,6 +450,27 @@ begin
     Key := 0;
     Exit;
   end;
+  { Ctrl+U kucuk harf, Ctrl+Shift+U buyuk harf. }
+  if Key = Ord('U') then
+  begin
+    HarfBuyuklugu(ssShift in Shift);
+    Key := 0;
+    Exit;
+  end;
+  { Ctrl+Shift+K: satiri siler. }
+  if (Key = Ord('K')) and (Shift = [ssCtrl, ssShift]) then
+  begin
+    SatiriSil;
+    Key := 0;
+    Exit;
+  end;
+  { Ctrl+G: satira git. }
+  if (Key = Ord('G')) and (Shift = [ssCtrl]) then
+  begin
+    SatiraGitSor;
+    Key := 0;
+    Exit;
+  end;
   if (Key = Ord('F')) and (ssShift in Shift) then
   begin
     Bicimle;
@@ -587,6 +626,72 @@ begin
   FEdit.SelText := Metin;
   FEdit.BlockBegin := BufferCoord(1, Bas);
   FEdit.BlockEnd := BufferCoord(Length(Yeni[High(Yeni)]) + 1, Son);
+end;
+
+procedure TSqlEditor.HarfBuyuklugu(Buyuk: Boolean);
+var
+  Bas, Son: TBufferCoord;
+  Yeni: string;
+begin
+  if FEdit.ReadOnly or not FEdit.SelAvail then
+    Exit;
+  Bas := FEdit.BlockBegin;
+  Son := FEdit.BlockEnd;
+  if Buyuk then
+    Yeni := FEdit.SelText.ToUpperInvariant
+  else
+    Yeni := FEdit.SelText.ToLowerInvariant;
+  if Yeni = FEdit.SelText then
+    Exit;
+  FEdit.SelText := Yeni;
+  FEdit.BlockBegin := Bas;
+  FEdit.BlockEnd := Son;
+end;
+
+procedure TSqlEditor.SatiriSil;
+var
+  Bas, Son, X: Integer;
+begin
+  if FEdit.ReadOnly or (FEdit.Lines.Count = 0) then
+    Exit;
+  X := FEdit.CaretX;
+  SecimSatirlari(Bas, Son);
+  if Son < FEdit.Lines.Count then
+  begin
+    { Son satir degilse bir sonraki satirin basina kadar secilip silinir. }
+    FEdit.BlockBegin := BufferCoord(1, Bas);
+    FEdit.BlockEnd := BufferCoord(1, Son + 1);
+  end
+  else if Bas > 1 then
+  begin
+    { Son satirlar siliniyorsa onceki satirin sonundan baslanir, bos satir kalmaz. }
+    FEdit.BlockBegin := BufferCoord(Length(FEdit.Lines[Bas - 2]) + 1, Bas - 1);
+    FEdit.BlockEnd := BufferCoord(Length(FEdit.Lines[Son - 1]) + 1, Son);
+  end
+  else
+  begin
+    FEdit.BlockBegin := BufferCoord(1, 1);
+    FEdit.BlockEnd := BufferCoord(Length(FEdit.Lines[Son - 1]) + 1, Son);
+  end;
+  FEdit.SelText := '';
+  if X > Length(FEdit.LineText) + 1 then
+    X := Length(FEdit.LineText) + 1;
+  FEdit.CaretXY := BufferCoord(X, FEdit.CaretY);
+  FEdit.BlockBegin := FEdit.CaretXY;
+  FEdit.BlockEnd := FEdit.CaretXY;
+end;
+
+procedure TSqlEditor.SatiraGitSor;
+var
+  Metin: string;
+  No: Integer;
+begin
+  Metin := IntToStr(FEdit.CaretY);
+  if not InputQuery(T('EDITOR_SATIRA_GIT_BASLIK'), TF('EDITOR_SATIRA_GIT_SORU', [FEdit.Lines.Count]), Metin) then
+    Exit;
+  No := SatirNoCoz(Metin, FEdit.Lines.Count);
+  if No > 0 then
+    SatiraGit(No);
 end;
 
 procedure TSqlEditor.Bicimle;
