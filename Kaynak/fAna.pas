@@ -16,7 +16,7 @@ uses
   Vcl.ImageCollection, Vcl.Clipbrd,
   uDil, uIkon, uSerit, uOnay, uBaglanti, uMetadata, uSorgu, uDDL, fBaglanti, fMetinSor, fMetadataCikar, fYedek,
   fTabloSekme, fSorguSekme, fKullanicilar, fProsedurSekme, fGeneratorDeger, uProsedur, uNesneYonet, uYetki, fYetkiler, fCokluSorgu, fTopluGuncelle, fTabloListe, fSemaFark, fHakkinda, uYonetici, uYedekPlan, fYedekPlan, fVeritabaniOzellik, fBoyut, fTabloKopya, fAktifBaglanti, fTabloTasarim, fBakim, uKlonla, uYedek, fIlerleme, fIndeksOner, uAra, fAra, uSqlDosya, uDokuman, fVeriFark, uGuncelleme, uUygulama,
-  uTetikleyiciDurum, uAciklama, uOturum, uEditor, fBulDegistir;
+  uTetikleyiciDurum, uAciklama, uOturum, uKapatilan, uEditor, fBulDegistir;
 
 type
   TAgacTuru = (atKlasor, atBaglanti, atDal, atNesne);
@@ -101,6 +101,8 @@ type
     miSekmeKapat: TMenuItem;
     miSekmeYenile: TMenuItem;
     miTumSekmeleriKapat: TMenuItem;
+    miSekmeCogalt: TMenuItem;
+    miSekmeGeriAc: TMenuItem;
     procedure FormCreate(Sender: TObject);
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure pcCalismaChange(Sender: TObject);
@@ -181,6 +183,8 @@ type
     procedure miSekmeKapatClick(Sender: TObject);
     procedure miSekmeYenileClick(Sender: TObject);
     procedure miTumSekmeleriKapatClick(Sender: TObject);
+    procedure miSekmeCogaltClick(Sender: TObject);
+    procedure miSekmeGeriAcClick(Sender: TObject);
     procedure pmSekmePopup(Sender: TObject);
     procedure tvNesnelerMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
     procedure tvNesnelerKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
@@ -324,6 +328,8 @@ type
     procedure SqlKaydet(Farkli: Boolean);
     function SekmeyiKaydetSor(Sayfa: TTabSheet): Boolean;
     procedure SekmeKapat(Sayfa: TTabSheet);
+    procedure SekmeyiHatirla(Sayfa: TTabSheet);
+    procedure SorguyuAcCalistir(const BaglantiAdi, Metin: string);
     function KaydedilmemisleriSor(const BaglantiAd: string): Boolean;
     procedure FormKapanirken(Sender: TObject; var CanClose: Boolean);
     procedure ScriptAc(Dugme: TTreeNode);
@@ -693,6 +699,8 @@ begin
   miSekmeKapat.Caption := T('MENU_SEKME_KAPAT');
   miSekmeYenile.Caption := T('MENU_SEKME_YENILE');
   miTumSekmeleriKapat.Caption := T('MENU_TUM_SEKMELERI_KAPAT');
+  miSekmeCogalt.Caption := T('MENU_SEKME_COGALT');
+  miSekmeGeriAc.Caption := T('MENU_SEKME_GERI_AC') + #9 + 'Ctrl+Shift+T';
   AyrintiDugmesiniYaz;
   cmbDil.Hint := T('LBL_DIL');
   edtSuzgec.TextHint := T('AGAC_SUZGEC_IPUCU');
@@ -1762,6 +1770,7 @@ begin
   Sekme.OnDurum := SorguDurumuYaz;
   Sekme.OnYapiDegisti := SorguYapisiDegisti;
   Sekme.ScriptAc := ScriptiSekmedeAc;
+  Sekme.SorguAc := SorguyuAcCalistir;
   Sekme.Hazirla(FSorguNo, Bag.Tanim.Ad);
   if Metin <> '' then
     Sekme.MetinYaz(Metin);
@@ -1778,6 +1787,19 @@ end;
 procedure TfrmAna.ScriptiSekmedeAc(const BaglantiAdi, Metin: string);
 begin
   YeniSorgu(Metin, '', BaglantiAdi);
+end;
+
+{ "Deger dagilimi": verilen baglanti icin yeni sorgu sekmesi acar ve hemen calistirir (yalniz okuyan SELECT icin). }
+procedure TfrmAna.SorguyuAcCalistir(const BaglantiAdi, Metin: string);
+var
+  Sekme: TSorguSekme;
+begin
+  if FbAcikBaglanti(BaglantiAdi) = nil then
+    Exit;
+  YeniSorgu(Metin, '', BaglantiAdi);
+  Sekme := AktifSorguSekmesi;
+  if Sekme <> nil then
+    Sekme.Calistir;
 end;
 
 { Verilen .sql dosyalarini, secili baglanti icin her biri ayri sorgu sekmesinde acar (calistirmaz).
@@ -3092,6 +3114,7 @@ begin
   Sekme.AnaSonuc := memSonuc.Lines;
   Sekme.SqlYaz := SqlMesajiYaz;
   Sekme.ScriptAc := ScriptiSekmedeAc;
+  Sekme.SorguAc := SorguyuAcCalistir;
   Sekme.FiltreliAc :=
     procedure(const IliskiliTablo, IliskiliFiltre: string)
     begin
@@ -3341,6 +3364,12 @@ begin
     { Ctrl+T: yeni sorgu sekmesi. }
     Key := 0;
     YeniSorgu;
+  end
+  else if (Key = Ord('T')) and (Shift = [ssCtrl, ssShift]) then
+  begin
+    { Ctrl+Shift+T: son kapatilan sorgu sekmesini geri acar. }
+    Key := 0;
+    miSekmeGeriAcClick(nil);
   end
   else if (Key = Ord('W')) and (Shift = [ssCtrl]) then
   begin
@@ -3812,8 +3841,53 @@ begin
   { Acik islem ya da dosyasi olan sorgu sekmesinde kaydedilmemis degisiklik varsa once sorulur. }
   if not SekmeyiKaydetSor(Sayfa) then
     Exit;
+  SekmeyiHatirla(Sayfa);
   Sayfa.Free;
   DurumuGuncelle;
+end;
+
+{ Kapatilmak uzere olan sorgu sekmesinin yazisini geri acilabilsin diye bellekte tutar. }
+procedure TfrmAna.SekmeyiHatirla(Sayfa: TTabSheet);
+var
+  Sekme: TSorguSekme;
+  Dosya: string;
+begin
+  Sekme := SorguSekmeAl(Sayfa);
+  if Sekme = nil then
+    Exit;
+  Dosya := Sekme.Dosya;
+  if Sekme.KaydedilmemisMi then
+    Dosya := '';
+  KapatilaniSakla(Sekme.BaglantiAd, Sekme.TumMetin, Dosya);
+end;
+
+{ Sag tik "Sekmeyi cogalt": ayni baglanti ve ayni yaziyla yeni sorgu sekmesi (calistirilmaz, dosyaya bagli degil). }
+procedure TfrmAna.miSekmeCogaltClick(Sender: TObject);
+var
+  Sekme: TSorguSekme;
+begin
+  Sekme := AktifSorguSekmesi;
+  if Sekme <> nil then
+    YeniSorgu(Sekme.TumMetin, '', Sekme.BaglantiAd);
+end;
+
+{ "Kapatilan sekmeyi geri ac": sorgu calistirilmaz. Baglantisi kapaliysa liste bozulmadan uyari yazilir. }
+procedure TfrmAna.miSekmeGeriAcClick(Sender: TObject);
+var
+  Kapatilan: TKapatilanSekme;
+begin
+  if not KapatilanSonuncu(Kapatilan) then
+  begin
+    MesajYaz(T('MSG_GERI_ACILACAK_YOK'));
+    Exit;
+  end;
+  if FbAcikBaglanti(Kapatilan.BaglantiAd) = nil then
+  begin
+    MesajYaz(TF('MSG_GERI_AC_BAGLANTI_YOK', [Kapatilan.BaglantiAd]));
+    Exit;
+  end;
+  KapatilanSonuncuyuCikar;
+  YeniSorgu(Kapatilan.Metin, Kapatilan.Dosya, Kapatilan.BaglantiAd);
 end;
 
 procedure TfrmAna.miSekmeYenileClick(Sender: TObject);
@@ -3844,6 +3918,8 @@ var
 begin
   Sayfa := pcCalisma.ActivePage;
   miSekmeKapat.Enabled := Sayfa <> nil;
+  miSekmeCogalt.Enabled := (Sayfa <> nil) and (SorguSekmeAl(Sayfa) <> nil);
+  miSekmeGeriAc.Enabled := KapatilanSayisi > 0;
   miTumSekmeleriKapat.Enabled := pcCalisma.PageCount > 0;
   miSekmeYenile.Enabled := (Sayfa <> nil) and
     ((SekmeAl(Sayfa) <> nil) or (ListeSekmeAl(Sayfa) <> nil) or (KullanicilarAl(Sayfa) <> nil));
@@ -3950,7 +4026,10 @@ begin
   if not KaydedilmemisleriSor('') then
     Exit;
   while pcCalisma.PageCount > 0 do
+  begin
+    SekmeyiHatirla(pcCalisma.Pages[0]);
     pcCalisma.Pages[0].Free;
+  end;
   DurumuGuncelle;
 end;
 

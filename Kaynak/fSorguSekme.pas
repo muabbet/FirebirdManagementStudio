@@ -33,6 +33,7 @@ type
     miInListesi: TMenuItem;
     miKayitKarti: TMenuItem;
     miOzet: TMenuItem;
+    miDagilim: TMenuItem;
     procedure dsSonucDataChange(Sender: TObject; Field: TField);
     procedure btnDisaAktarClick(Sender: TObject);
     procedure pmSonucPopup(Sender: TObject);
@@ -43,6 +44,7 @@ type
     procedure miTumunuBaslikliClick(Sender: TObject);
     procedure miKayitKartiClick(Sender: TObject);
     procedure miOzetClick(Sender: TObject);
+    procedure miDagilimClick(Sender: TObject);
   private
     FEditor: TSqlEditor;
     FGrid: TSonucGrid;
@@ -90,6 +92,8 @@ type
     OnYapiDegisti: TNotifyEvent;
     { Disa aktarmada INSERT script yeni sorgu sekmesinde acilir; ana pencere atar. }
     ScriptAc: TScriptAcici;
+    { "Deger dagilimi": sorgu yeni sekmede acilip calistirilir; ana pencere atar. }
+    SorguAc: TScriptAcici;
     { Sekmenin bagli oldugu .sql dosyasi (acilan ya da kaydedilen); bos ise henuz dosyasi yok. }
     Dosya: string;
     destructor Destroy; override;
@@ -521,6 +525,8 @@ begin
   end;
   miOzet.Caption := T('OZET_MENU');
   miOzet.Visible := FOzetAlan <> '';
+  miDagilim.Caption := T('DAGILIM_MENU');
+  miDagilim.Visible := FOzetAlan <> '';
   miKopyala.Caption := T('GRID_KOPYALA');
   miBaslikliKopyala.Caption := T('GRID_BASLIKLI_KOPYALA');
   if FMenuAlan <> '' then
@@ -578,6 +584,13 @@ begin
     end;
   end;
   MesajYaz(OzetMetni(FOzetAlan, Kapsam, Ozet, FSatirKosulu <> '') + sLineBreak + sLineBreak + Sql);
+end;
+
+{ Kolon basligina sag tik "Deger dagilimi": calistirilan SELECT uzerinde, filtre satiriyla, yeni sorgu sekmesinde. }
+procedure TSorguSekme.miDagilimClick(Sender: TObject);
+begin
+  if (FOzetAlan <> '') and (FTemelSql <> '') and Assigned(SorguAc) then
+    SorguAc(BaglantiAd, SorguDagilimSql(FTemelSql, FOzetAlan, FSatirKosulu));
 end;
 
 procedure TSorguSekme.miKopyalaClick(Sender: TObject);

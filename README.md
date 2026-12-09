@@ -47,6 +47,8 @@ Firebird için sade, ücretsiz ve açık kaynak yönetim aracı. SSMS'e (SQL Ser
 - **SQL biçimlendirme:** Sorgu editöründe `Ctrl+Shift+F` ya da **Biçimlendir**: seçili yazıyı (seçim yoksa tümünü) satırlara böler ve anahtar kelimeleri büyük harf yapar; yalnız boşluk ve harf büyüklüğü değişir, çalıştırmaz, `Ctrl+Z` ile geri alınır.
 - **Bul / Değiştir:** `Ctrl+F` / `Ctrl+H`: sonrakini bul, değiştir, tümünü değiştir (büyük/küçük harf ve tüm kelime seçenekleriyle; tek adımda geri alınır).
 - **Editörde satır işlemleri:** `Ctrl+D` satırı (ya da seçili satırları) çoğaltır, `Alt+Yukarı` / `Alt+Aşağı` taşır, `Ctrl+Shift+K` siler, `Ctrl+G` satıra gider, `Ctrl+Shift+U` / `Ctrl+U` seçili yazıyı büyük / küçük harf yapar.
+- **Sekmeyi geri aç ve çoğalt:** `Ctrl+Shift+T` son kapatılan sorgu sekmesini geri getirir; sekmeye sağ tıkla **Sekmeyi çoğalt**. Sorgular kendiliğinden çalışmaz.
+- **Değer dağılımı:** Kolon başlığına sağ tık; her değerin kaç kez geçtiği yeni sorgu sekmesinde listelenir.
 - **Kaydı çoğalt:** Tablo düzenleme kipinde sağ tık; kaydın değerleriyle yeni kayıt eklenir (birincil anahtar, BLOB ve hesaplanan kolonlar boş kalır), **Kaydet**'te onayla yazılır.
 - **Tümünü kopyala:** Sorgu sonucu gridinde sağ tık; yüklenmiş satırların hepsi, istenirse kolon adlarıyla, panoya gelir.
 - **Boyut raporu:** Şeritte **Yönetim > Boyut**: veritabanı dosya boyutu ve tablo başına kayıt, kolon ve index sayısı (yalnız okur).

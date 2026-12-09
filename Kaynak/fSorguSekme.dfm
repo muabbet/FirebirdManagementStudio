@@ -130,5 +130,8 @@ object SorguSekme: TSorguSekme
     object miOzet: TMenuItem
       OnClick = miOzetClick
     end
+    object miDagilim: TMenuItem
+      OnClick = miDagilimClick
+    end
   end
 end

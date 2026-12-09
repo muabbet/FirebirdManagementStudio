@@ -78,6 +78,7 @@ uses
   uSqlDosya in 'uSqlDosya.pas',
   uParametre in 'uParametre.pas',
   uOturum in 'uOturum.pas',
+  uKapatilan in 'uKapatilan.pas',
   uKayitKarti in 'uKayitKarti.pas',
   fKayitKarti in 'fKayitKarti.pas' {frmKayitKarti},
   fParametre in 'fParametre.pas' {frmParametre},

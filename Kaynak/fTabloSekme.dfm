@@ -566,6 +566,9 @@ object TabloSekme: TTabloSekme
     object miOzet: TMenuItem
       OnClick = miOzetClick
     end
+    object miDagilim: TMenuItem
+      OnClick = miDagilimClick
+    end
     object miInsertKopyala: TMenuItem
       OnClick = miInsertKopyalaClick
     end

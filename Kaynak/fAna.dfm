@@ -313,5 +313,11 @@ object frmAna: TfrmAna
     object miTumSekmeleriKapat: TMenuItem
       OnClick = miTumSekmeleriKapatClick
     end
+    object miSekmeCogalt: TMenuItem
+      OnClick = miSekmeCogaltClick
+    end
+    object miSekmeGeriAc: TMenuItem
+      OnClick = miSekmeGeriAcClick
+    end
   end
 end

@@ -121,6 +121,9 @@ function SorguOzeti(Bag: TAcikBaglanti; const Sql, Alan: string; Kapsam: TOzetKa
   Islem: TFDTransaction = nil): TKolonOzeti;
 { Alanin turune gore neyin hesaplanacagi. }
 function OzetKapsami(Alan: TField): TOzetKapsami;
+{ "Deger dagilimi" sorgusu: kolondaki her deger kac satirda geciyor, coktan aza. Calistirmaz, yalniz metin uretir. }
+function DagilimSql(const Tablo, Alan, Filtre: string): string;
+function SorguDagilimSql(const Sql, Alan, Filtre: string): string;
 { Ozetin kullaniciya gosterilen tek satiri; Ad kolonun gorunen adidir. }
 function OzetMetni(const Ad: string; Kapsam: TOzetKapsami; const Ozet: TKolonOzeti; Filtreli: Boolean): string;
 
@@ -733,6 +736,24 @@ begin
   finally
     Sorgu.Free;
   end;
+end;
+
+function DagilimMetni(const Kaynak, Alan, Filtre: string): string;
+begin
+  Result := 'SELECT ' + TirnakliAd(Alan) + ', COUNT(*) AS "ADET"' + sLineBreak +
+    'FROM ' + Kaynak + FiltreKosulu(Filtre) + sLineBreak +
+    'GROUP BY ' + TirnakliAd(Alan) + sLineBreak +
+    'ORDER BY 2 DESC, 1';
+end;
+
+function DagilimSql(const Tablo, Alan, Filtre: string): string;
+begin
+  Result := DagilimMetni(TirnakliAd(Tablo), Alan, Filtre);
+end;
+
+function SorguDagilimSql(const Sql, Alan, Filtre: string): string;
+begin
+  Result := DagilimMetni('(' + sLineBreak + FiltreliSorguSql(Sql, '') + sLineBreak + ') FILTRELI_SONUC', Alan, Filtre);
 end;
 
 function KolonOzetiSql(const Tablo, Alan: string; Kapsam: TOzetKapsami; const Filtre: string): string;

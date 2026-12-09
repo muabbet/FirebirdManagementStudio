@@ -11,7 +11,7 @@ uses
   System.SysUtils, System.Classes, System.IOUtils, Data.DB,
   FireDAC.Stan.Intf, FireDAC.Stan.Option, FireDAC.Stan.Error, FireDAC.Comp.Client, FireDAC.Phys.FB,
   FireDAC.ConsoleUI.Wait,
-  uDil, uBaglanti, uSorgu, uMetadata, uIliski, uDDL, uAra, uCokluSorgu;
+  uDil, uBaglanti, uSorgu, uMetadata, uIliski, uDDL, uAra, uCokluSorgu, uKapatilan;
 
 var
   Cikti: TStringList;
@@ -357,6 +357,45 @@ begin
   Kontrol('Ozet SQL: sade ozette SUM yok', Pos('SUM(', KolonOzetiSql('SIPARIS', 'ID', okSade, '')) = 0);
 end;
 
+{ Deger dagilimi SQL'i gercek sunucuda ve kapatilan sekme listesi. }
+procedure DagilimDene;
+var
+  Sonuc: TSorguSonucu;
+  Sekme: TKapatilanSekme;
+  i: Integer;
+begin
+  Sonuc := SorguCalistir(Bag, DagilimSql('SIPARIS', 'MUSTERI_ID', ''));
+  try
+    Kontrol('Dagilim: ADET kolonu var, en cok gecen once', (Sonuc.Sorgu.FindField('ADET') <> nil) and
+      (Sonuc.Sorgu.FieldByName('ADET').AsInteger >= 1));
+  finally
+    Sonuc.Free;
+  end;
+  Sonuc := SorguCalistir(Bag, DagilimSql('SIPARIS', 'ID', '"ID" > 10'));
+  try
+    Sonuc.Sorgu.FetchAll;
+    Kontrol('Dagilim filtreli: 2 farkli deger', Sonuc.Sorgu.RecordCount = 2);
+  finally
+    Sonuc.Free;
+  end;
+  Sonuc := SorguCalistir(Bag, SorguDagilimSql('SELECT ID, 1 AS BIR FROM SIPARIS; ', 'BIR', ''));
+  try
+    Kontrol('Sorgu dagilimi: tek deger, 3 kez', Sonuc.Sorgu.FieldByName('ADET').AsInteger = 3);
+  finally
+    Sonuc.Free;
+  end;
+
+  Kontrol('Kapatilan: baslangicta bos', not KapatilanSonuncu(Sekme) and (KapatilanSayisi = 0));
+  KapatilaniSakla('a', '   ', '');
+  Kontrol('Kapatilan: bos yazi saklanmaz', KapatilanSayisi = 0);
+  for i := 1 to KAPATILAN_EN_COK + 2 do
+    KapatilaniSakla('a', 'SELECT ' + IntToStr(i), '');
+  Kontrol('Kapatilan: en cok 10 sekme', KapatilanSayisi = KAPATILAN_EN_COK);
+  Kontrol('Kapatilan: son kapatilan once', KapatilanSonuncu(Sekme) and (Sekme.Metin = 'SELECT 12'));
+  KapatilanSonuncuyuCikar;
+  Kontrol('Kapatilan: cikarinca bir oncekine gecer', KapatilanSonuncu(Sekme) and (Sekme.Metin = 'SELECT 11'));
+end;
+
 { Sorgu sonucunda kolon ozeti: kaynak SELECT'in kendisi (turetilmis tablo). }
 procedure SorguOzetiDene;
 const
@@ -427,6 +466,7 @@ begin
       Dene;
       OzetDene;
       SorguOzetiDene;
+      DagilimDene;
       AraDene;
       ScriptDene;
       CagriDene;

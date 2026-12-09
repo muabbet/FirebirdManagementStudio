@@ -69,6 +69,7 @@ type
     miGit: TMenuItem;
     miKullananlar: TMenuItem;
     miOzet: TMenuItem;
+    miDagilim: TMenuItem;
     miInsertKopyala: TMenuItem;
     miKayitKarti: TMenuItem;
     miCogalt: TMenuItem;
@@ -106,6 +107,7 @@ type
     procedure miGitClick(Sender: TObject);
     procedure miKullananlarClick(Sender: TObject);
     procedure miOzetClick(Sender: TObject);
+    procedure miDagilimClick(Sender: TObject);
     procedure miInsertKopyalaClick(Sender: TObject);
     procedure miKayitKartiClick(Sender: TObject);
     procedure miCogaltClick(Sender: TObject);
@@ -166,6 +168,8 @@ type
     SqlYaz: TSqlGoster;
     { Disa aktarmada INSERT script yeni sorgu sekmesinde acilir; ana pencere atar. }
     ScriptAc: TScriptAcici;
+    { "Deger dagilimi": sorgu yeni sekmede acilip calistirilir; ana pencere atar. }
+    SorguAc: TScriptAcici;
     { Iliskili kayda gitmek icin: ana pencere tabloyu filtreli yeni sekmede acar; ana pencere atar. }
     FiltreliAc: TFiltreliTabloAc;
     { Iliskili kayit ile (hazir filtreyle) acildi: sekme basligina "(filtreli)" yazilir; ana pencere Yukle'den once atar. }
@@ -444,6 +448,8 @@ begin
   end;
   miOzet.Caption := T('OZET_MENU');
   miOzet.Visible := FOzetAlan <> '';
+  miDagilim.Caption := T('DAGILIM_MENU');
+  miDagilim.Visible := FOzetAlan <> '';
   { Satiri INSERT olarak kopyala: hucre ustunde, duzenleme kipi kapaliyken. }
   miInsertKopyala.Caption := T('MENU_INSERT_KOPYALA');
   miInsertKopyala.Visible := miKullananlar.Visible;
@@ -522,6 +528,13 @@ begin
   Yaz(OzetMetni(TabloAdi + '.' + FOzetAlan, Kapsam, Ozet, TamFiltre <> ''));
   if Assigned(SqlYaz) then
     SqlYaz([StringReplace(Sql, sLineBreak, ' ', [rfReplaceAll])]);
+end;
+
+{ Kolon basligina sag tik "Deger dagilimi": tablonun filtreye uyan satirlarinda, yeni sorgu sekmesinde. }
+procedure TTabloSekme.miDagilimClick(Sender: TObject);
+begin
+  if (FOzetAlan <> '') and Assigned(SorguAc) then
+    SorguAc(BaglantiAd, DagilimSql(TabloAdi, FOzetAlan, TamFiltre));
 end;
 
 { Hucreye sag tik "Satiri INSERT olarak kopyala": secili satirlar (secim yoksa tiklanan satir) INSERT komutu olarak panoya.
