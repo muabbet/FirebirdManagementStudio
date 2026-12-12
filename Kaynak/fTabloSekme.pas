@@ -72,6 +72,9 @@ type
     miDagilim: TMenuItem;
     miInsertKopyala: TMenuItem;
     miKayitKarti: TMenuItem;
+    miKolonAdlari: TMenuItem;
+    miKolonlarlaSelect: TMenuItem;
+    miJson: TMenuItem;
     miCogalt: TMenuItem;
     dsKolonlar: TDataSource;
     dsVeri: TDataSource;
@@ -110,6 +113,9 @@ type
     procedure miDagilimClick(Sender: TObject);
     procedure miInsertKopyalaClick(Sender: TObject);
     procedure miKayitKartiClick(Sender: TObject);
+    procedure miKolonAdlariClick(Sender: TObject);
+    procedure miKolonlarlaSelectClick(Sender: TObject);
+    procedure miJsonClick(Sender: TObject);
     procedure miCogaltClick(Sender: TObject);
   private
     FVeriGrid: TSonucGrid;
@@ -456,6 +462,10 @@ begin
   { Kayit karti: hucre ustunde, duzenleme kipi kapaliyken. }
   miKayitKarti.Caption := T('MENU_KAYIT_KARTI');
   miKayitKarti.Visible := miKullananlar.Visible;
+  { Kolon adlari ve JSON kopyalama: her zaman; duzenleme kipinde de calisir (yalniz okur). }
+  miKolonAdlari.Caption := T('MENU_KOLON_ADLARI');
+  miKolonlarlaSelect.Caption := T('MENU_KOLONLARLA_SELECT');
+  miJson.Caption := T('MENU_JSON_KOPYALA');
   { Kaydi cogalt: yalniz duzenleme kipinde, tiklanan satirin ustunde. }
   miCogalt.Caption := T('MENU_KAYIT_COGALT');
   miCogalt.Visible := (FDuzelt <> nil) and (dsVeri.DataSet <> nil) and dsVeri.DataSet.Active and (Koordinat.Y > 0) and
@@ -484,6 +494,21 @@ end;
 
 { Hucreye sag tik "Kayit karti": tiklanan kaydin kolonlari alt alta, ayri pencerede (yalniz okur).
   Kart acikken "devam yukle" kapali: veri kumesi kartin altindan degismesin; kart yuklenmis satirlarda gezer. }
+procedure TTabloSekme.miKolonAdlariClick(Sender: TObject);
+begin
+  Yaz(TF('MSG_KOLON_ADLARI_KOPYALANDI', [FVeriGrid.KolonAdlariniKopyala]));
+end;
+
+procedure TTabloSekme.miKolonlarlaSelectClick(Sender: TObject);
+begin
+  Yaz(TF('MSG_KOLON_ADLARI_KOPYALANDI', [FVeriGrid.KolonAdlariniKopyala(TabloAdi)]));
+end;
+
+procedure TTabloSekme.miJsonClick(Sender: TObject);
+begin
+  Yaz(TF('MSG_TUMU_KOPYALANDI', [FVeriGrid.TumunuJsonKopyala]));
+end;
+
 procedure TTabloSekme.miKayitKartiClick(Sender: TObject);
 begin
   if (FDuzelt <> nil) or (dsVeri.DataSet = nil) or not dsVeri.DataSet.Active then

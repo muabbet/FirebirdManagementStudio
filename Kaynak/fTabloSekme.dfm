@@ -572,6 +572,15 @@ object TabloSekme: TTabloSekme
     object miInsertKopyala: TMenuItem
       OnClick = miInsertKopyalaClick
     end
+    object miKolonAdlari: TMenuItem
+      OnClick = miKolonAdlariClick
+    end
+    object miKolonlarlaSelect: TMenuItem
+      OnClick = miKolonlarlaSelectClick
+    end
+    object miJson: TMenuItem
+      OnClick = miJsonClick
+    end
     object miKayitKarti: TMenuItem
       OnClick = miKayitKartiClick
     end

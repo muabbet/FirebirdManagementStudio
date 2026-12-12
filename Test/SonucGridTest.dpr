@@ -243,8 +243,23 @@ begin
     Sayi := TumuKopyala(Sonuc, True);
     Kontrol('Tumunu basliklarla: baslik + 4 satir', (Sayi = 4) and Pano.StartsWith('ID'#9'AD'#9'TARIH'#9'VERI'#13#10'1'#9) and
       (Length(Pano.Split([#13#10], TStringSplitOptions.ExcludeEmpty)) = 5));
+    { Kolon adlari ve JSON }
+    Kontrol('KolonAdiYaz: duz ad aynen', KolonAdiYaz('MUSTERI_NO') = 'MUSTERI_NO');
+    Kontrol('KolonAdiYaz: kucuk harf ve bosluk tirnakli', (KolonAdiYaz('Ad Soyad') = '"Ad Soyad"') and (KolonAdiYaz('ad') = '"ad"'));
+    Kontrol('JsonYazisi: kacirir', JsonYazisi('a"b\c'#10) = '"a\"b\\c\n"');
+    Sayi := Sonuc.KolonAdlariniKopyala;
+    Kontrol('Kolon adlari: virgullu', (Sayi = 4) and (Pano = 'ID, AD, TARIH, VERI'));
+    Sayi := Sonuc.KolonAdlariniKopyala('MUSTERI');
+    Kontrol('Kolon adlari: SELECT', Pano = 'SELECT ID, AD, TARIH, VERI'#13#10'FROM MUSTERI');
+    Tablo.RecNo := 2;
+    Sayi := Sonuc.TumunuJsonKopyala;
+    Kontrol('JSON: 4 satir, imlec yerinde', (Sayi = 4) and (Tablo.RecNo = 2));
+    Kontrol('JSON: dizi ve sayi', Pano.StartsWith('[' + sLineBreak + '  {"ID": 1, "AD": "Ali", "TARIH": "2026-11-26", "VERI": null}'));
+    Kontrol('JSON: NULL null, tirnak kalir', (Pos('"AD": "O''Brien", "TARIH": null', Pano) > 0) and (Pos('"AD": null', Pano) > 0));
+    Kontrol('JSON: dizi kapanir', Pano.EndsWith(sLineBreak + ']'));
     Tablo.EmptyDataSet;
     PanoYaz('X');
+    Kontrol('JSON: bos sonucta pano degismez', (Sonuc.TumunuJsonKopyala = 0) and (Pano = 'X'));
     Kontrol('Bos sonucta pano degismez', (TumuKopyala(Sonuc, True) = 0) and (Pano = 'X'));
 
     Kontrol('Suzgec: bos her seye uyar', AgacAdiUyar('STOK', '  '));

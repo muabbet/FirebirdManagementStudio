@@ -143,6 +143,10 @@ function TehlikeliSorguUyarisi(const Sql: string): string;
   Bos komutlar atilir. Ayirici sonuca dahil edilmez. }
 function KomutlaraBol(const Metin: string): TArray<string>;
 
+{ Imlecin bulundugu komut (Ctrl+Enter). Konum, imlecin onundeki karakter sayisi + 1'dir (1 = yazinin basi).
+  Imlec iki komut arasindaki bosluktaysa: ayni satirdaysa onceki, sonraki satirdaysa sonraki komut. Komut yoksa ''. }
+function KomutKonumda(const Metin: string; Konum: Integer): string;
+
 { Komut COMMIT, ROLLBACK, isql'e ozgu bir komut (SET SQL DIALECT, CONNECT ...) ya da normal mi? }
 function KomutTuruBul(const Komut: string): TKomutTuru;
 
@@ -177,6 +181,30 @@ uses
 function TirnakliAd(const Ad: string): string;
 begin
   Result := '"' + StringReplace(Ad, '"', '""', [rfReplaceAll]) + '"';
+end;
+
+function KomutKonumda(const Metin: string; Konum: Integer): string;
+var
+  Tum, Onceki: TArray<string>;
+  Once, Bos: string;
+  Sira: Integer;
+begin
+  Result := '';
+  Tum := KomutlaraBol(Metin);
+  if Length(Tum) = 0 then
+    Exit;
+  Once := Copy(Metin, 1, Konum - 1);
+  Onceki := KomutlaraBol(Once);
+  { Imlecin onundeki yazi da komutlara bolunur: sonuncusu imlecin icinde oldugu (ya da az once bitmis) komuttur. }
+  Sira := Length(Onceki) - 1;
+  Bos := TrimRight(Once);
+  if (Bos <> '') and CharInSet(Bos[Length(Bos)], [';', '^']) and (Pos(#10, Copy(Once, Length(Bos) + 1, MaxInt)) > 0) then
+    Sira := Length(Onceki);
+  if Sira < 0 then
+    Sira := 0;
+  if Sira > High(Tum) then
+    Sira := High(Tum);
+  Result := Tum[Sira];
 end;
 
 destructor TSorguSonucu.Destroy;

@@ -63,6 +63,12 @@ type
       INSERT INTO "Tablo" (...) VALUES (...); satiri olarak panoya. Atlanacak (hesaplanan, GENERATED ALWAYS) ve ikili BLOB
       kolonlari yazilmaz; ikili BLOB adlari AtlananIkili ile doner. Kopyalanan satir sayisi doner. }
     function SecimiInsertKopyala(const Tablo: string; Atlanacak: TStrings; out AtlananIkili: string): Integer;
+    { Sag tik "Kolon adlarini kopyala": gridin gorunen kolon adlari A, B, C olarak panoya; Tablo verilirse
+      SELECT A, B, C FROM TABLO olarak. Kopyalanan kolon sayisi doner. }
+    function KolonAdlariniKopyala(const Tablo: string = ''): Integer;
+    { Sag tik "JSON olarak kopyala": YUKLENMIS satirlarin hepsi JSON dizisi (her satir bir nesne) olarak panoya.
+      Sayilar sayi, tarihler ISO yazi, NULL null, ikili BLOB null. Sunucudan yeni satir cekilmez. Satir sayisi doner. }
+    function TumunuJsonKopyala: Integer;
   end;
 
 { Degerler (zaten SQL degeri: 'metin' ya da 12) virgulle ayrilip parantez icine alinir. Bos listede ''. }
@@ -70,6 +76,15 @@ function InListesiMetni(Degerler: TStrings): string;
 
 { Alan IN listesine konabilir mi (ikili BLOB konamaz). }
 function InListesineUygunMu(Alan: TField): Boolean;
+
+{ Kolon adi SQL'de oldugu gibi yazilabiliyorsa (BUYUK HARF, rakam, _ ve $) aynen, degilse cift tirnakla. }
+function KolonAdiYaz(const Ad: string): string;
+
+{ Adlar virgulle: A, B, C. Tablo verilirse "SELECT A, B, C" + satir sonu + "FROM TABLO" olur. }
+function KolonAdlariMetni(Adlar: TStrings; const Tablo: string): string;
+
+{ JSON metni: tirnak, ters bolu ve kontrol karakterleri kacirilir, cift tirnak icinde doner. }
+function JsonYazisi(const Metin: string): string;
 
 const
   { Firebird bir IN listesinde en cok bu kadar deger kabul eder (5.0 oncesi). }
@@ -535,6 +550,162 @@ begin
   end;
   if Result > 0 then
     Clipboard.AsText := Metin;
+end;
+
+{ ---------- Sag tik: kolon adlari ve JSON ---------- }
+
+function KolonAdiYaz(const Ad: string): string;
+var
+  i: Integer;
+  Duz: Boolean;
+begin
+  Duz := (Ad <> '') and CharInSet(Ad[1], ['A'..'Z', '_']);
+  for i := 1 to Length(Ad) do
+    if not CharInSet(Ad[i], ['A'..'Z', '0'..'9', '_', '$']) then
+      Duz := False;
+  if Duz then
+    Result := Ad
+  else
+    Result := TirnakliAd(Ad);
+end;
+
+function KolonAdlariMetni(Adlar: TStrings; const Tablo: string): string;
+var
+  i: Integer;
+begin
+  Result := '';
+  for i := 0 to Adlar.Count - 1 do
+  begin
+    if i > 0 then
+      Result := Result + ', ';
+    Result := Result + KolonAdiYaz(Adlar[i]);
+  end;
+  if (Tablo <> '') and (Adlar.Count > 0) then
+    Result := 'SELECT ' + Result + sLineBreak + 'FROM ' + KolonAdiYaz(Tablo);
+end;
+
+function JsonYazisi(const Metin: string): string;
+var
+  i: Integer;
+begin
+  Result := '"';
+  for i := 1 to Length(Metin) do
+    case Metin[i] of
+      '"': Result := Result + '\"';
+      '\': Result := Result + '\\';
+      #8: Result := Result + '\b';
+      #9: Result := Result + '\t';
+      #10: Result := Result + '\n';
+      #12: Result := Result + '\f';
+      #13: Result := Result + '\r';
+    else
+      if Metin[i] < ' ' then
+        Result := Result + '\u' + IntToHex(Ord(Metin[i]), 4)
+      else
+        Result := Result + Metin[i];
+    end;
+  Result := Result + '"';
+end;
+
+{ Bir alanin JSON degeri. }
+function JsonDegeri(Alan: TField): string;
+var
+  Ayar: TFormatSettings;
+begin
+  Ayar := TFormatSettings.Invariant;
+  if Alan.IsNull or AlanIkiliMi(Alan) then
+    Exit('null');
+  case Alan.DataType of
+    ftSmallint, ftInteger, ftLargeint, ftWord, ftAutoInc, ftShortint, ftByte, ftLongWord:
+      Result := Alan.AsString;
+    ftFloat, ftCurrency, ftSingle, ftExtended:
+      Result := FloatToStr(Alan.AsFloat, Ayar);
+    ftBCD, ftFMTBcd:
+      Result := StringReplace(Alan.AsString, FormatSettings.DecimalSeparator, '.', []);
+    ftBoolean:
+      if Alan.AsBoolean then
+        Result := 'true'
+      else
+        Result := 'false';
+    ftDate:
+      Result := JsonYazisi(FormatDateTime('yyyy-mm-dd', Alan.AsDateTime, Ayar));
+    ftTime:
+      Result := JsonYazisi(FormatDateTime('hh:nn:ss', Alan.AsDateTime, Ayar));
+    ftDateTime, ftTimeStamp:
+      Result := JsonYazisi(FormatDateTime('yyyy-mm-dd"T"hh:nn:ss', Alan.AsDateTime, Ayar));
+  else
+    Result := JsonYazisi(Alan.AsString);
+  end;
+end;
+
+function TSonucGrid.KolonAdlariniKopyala(const Tablo: string): Integer;
+var
+  Adlar: TStringList;
+  j: Integer;
+begin
+  Adlar := TStringList.Create;
+  try
+    for j := 0 to FGrid.Columns.Count - 1 do
+      if FGrid.Columns[j].Visible then
+        Adlar.Add(FGrid.Columns[j].FieldName);
+    Result := Adlar.Count;
+    if Result > 0 then
+      Clipboard.AsText := KolonAdlariMetni(Adlar, Tablo);
+  finally
+    Adlar.Free;
+  end;
+end;
+
+function TSonucGrid.TumunuJsonKopyala: Integer;
+var
+  Veri: TDataSet;
+  Yer: TBookmark;
+  Metin, Satir: string;
+  j: Integer;
+  EskiKip: TFDFetchMode;
+begin
+  Result := 0;
+  if (FGrid.DataSource = nil) or (FGrid.DataSource.DataSet = nil) or
+    not FGrid.DataSource.DataSet.Active then
+    Exit;
+  Veri := FGrid.DataSource.DataSet;
+  Metin := '';
+  EskiKip := fmAll;
+  if Veri is TFDDataSet then
+  begin
+    EskiKip := TVeriErisim(Veri).FetchOptions.Mode;
+    TVeriErisim(Veri).FetchOptions.Mode := fmManual;
+  end;
+  Veri.DisableControls;
+  Yer := Veri.GetBookmark;
+  try
+    Veri.First;
+    while not Veri.Eof do
+    begin
+      Satir := '';
+      for j := 0 to FGrid.Columns.Count - 1 do
+      begin
+        if FGrid.Columns[j].Field = nil then
+          Continue;
+        if Satir <> '' then
+          Satir := Satir + ', ';
+        Satir := Satir + JsonYazisi(FGrid.Columns[j].FieldName) + ': ' + JsonDegeri(FGrid.Columns[j].Field);
+      end;
+      if Result > 0 then
+        Metin := Metin + ',' + sLineBreak;
+      Metin := Metin + '  {' + Satir + '}';
+      Inc(Result);
+      Veri.Next;
+    end;
+    Veri.GotoBookmark(Yer);
+  finally
+    Veri.FreeBookmark(Yer);
+    Veri.EnableControls;
+    if Veri is TFDDataSet then
+      TVeriErisim(Veri).FetchOptions.Mode := EskiKip;
+  end;
+  if Result > 0 then
+    Clipboard.AsText := '[' + sLineBreak + Metin + sLineBreak + ']';
 end;
 
 { ---------- Sag tik: kolonu IN listesi olarak kopyala ---------- }

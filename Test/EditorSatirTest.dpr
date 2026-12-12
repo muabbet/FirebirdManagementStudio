@@ -6,9 +6,9 @@ program EditorSatirTest;
 {$APPTYPE CONSOLE}
 
 uses
-  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.Controls,
+  System.SysUtils, System.Classes, Winapi.Windows, Vcl.Forms, Vcl.Controls, Vcl.Clipbrd,
   SynEdit, SynEditTypes,
-  uEditor;
+  uEditor, uSorgu;
 
 var
   Cikti: TStringList;
@@ -179,6 +179,156 @@ begin
     Yaz(UC, 1, 1);
     Ed.SatiraGit(SatirNoCoz('3', Edit.Lines.Count));
     Kontrol('Imlec 3. satira gider', Edit.CaretY = 3);
+
+    { IN listesi }
+    Kontrol('IN: metin tirnakli, tekrar ve bos satir atilir',
+      InListesineCevir('ali'#13#10#13#10'veli'#13#10'ali'#13#10'o''neil') = '(''ali'', ''veli'', ''o''''neil'')');
+    Kontrol('IN: sayilar tirnaksiz', InListesineCevir('1'#13#10'22'#9'-3'#13#10'4.5') = '(1, 22, -3, 4.5)');
+    Kontrol('IN: basinda 0 olan kod metin', InListesineCevir('007'#13#10'8') = '(''007'', ''8'')');
+    Kontrol('IN: sayi ve yazi karisik ise hepsi tirnakli', InListesineCevir('1'#13#10'a') = '(''1'', ''a'')');
+    Kontrol('IN: bos metin bos', InListesineCevir('  '#13#10) = '');
+    Yaz('a'#13#10'b'#13#10'c', 1, 1);
+    Ed.InListesineCevir;
+    Kontrol('IN: secimsiz bir sey yapmaz', Satirlar(Edit) = 'a|b|c|');
+    Sec(1, 1, 2, 2);
+    Kontrol('Ctrl+Shift+L tusu yutulur', Bas(Ord('L'), [ssCtrl, ssShift]));
+    Kontrol('IN: secili satirlar listeye donusur', Satirlar(Edit) = '(''a'', ''b'')|c|');
+    Edit.Undo;
+    Kontrol('IN: tek adimda geri alinir', Satirlar(Edit) = 'a|b|c|');
+
+    { Satir birlestir / sirala / son bosluk }
+    Kontrol('Birlestir: kirpar, bos satiri atar', SatirlariBirlestir('  a'#13#10#13#10'b  '#13#10'c') = 'a b c');
+    Kontrol('Sirala: A-Z, harf boyu fark etmez', SatirlariSirala('c'#13#10'B'#13#10'a') = 'a'#13#10'B'#13#10'c');
+    Kontrol('SonBosluk: sonu temizler, basi kalir', SatirSonBosluklariAt(' a  '#13#10'b'#9) = ' a'#13#10'b');
+    Yaz('x  '#13#10'c'#13#10'a'#13#10'b', 1, 1);
+    Sec(1, 2, 2, 4);
+    Kontrol('Ctrl+Shift+Y tusu yutulur', Bas(Ord('Y'), [ssCtrl, ssShift]));
+    Kontrol('Sirala: secili satirlar siralanir', Satirlar(Edit) = 'x  |a|b|c|');
+    Edit.Undo;
+    Kontrol('Sirala: tek adimda geri alinir', Satirlar(Edit) = 'x  |c|a|b|');
+    Sec(1, 2, 2, 4);
+    Kontrol('Ctrl+Shift+J tusu yutulur', Bas(Ord('J'), [ssCtrl, ssShift]));
+    Kontrol('Birlestir: secili satirlar tek satir', Satirlar(Edit) = 'x  |c a b|');
+    Edit.Undo;
+    Edit.CaretXY := BufferCoord(1, 1);
+    Kontrol('Ctrl+Shift+E tusu yutulur', Bas(Ord('E'), [ssCtrl, ssShift]));
+    Kontrol('SonBosluk: imlec satiri temizlenir', Satirlar(Edit) = 'x|c|a|b|');
+    Edit.Undo;
+    Kontrol('SonBosluk: geri alinir', Satirlar(Edit) = 'x  |c|a|b|');
+
+    { Delphi dizgesi / cift tirnak / bos satir }
+    Kontrol('Delphi: tek satir', DelphiDizgesi('select ''a''') = '''select ''''a''''''');
+    Kontrol('Delphi: satirlar baglanir', DelphiDizgesi('a'#13#10'b') = '''a'' + sLineBreak +'#13#10'''b''');
+    Kontrol('Cift tirnak: sarar', CiftTirnakDegistir('AD') = '"AD"');
+    Kontrol('Cift tirnak: kaldirir', CiftTirnakDegistir('"AD"') = 'AD');
+    Kontrol('Cift tirnak: icteki tirnak ikilenir', CiftTirnakDegistir('a"b') = '"a""b"');
+    Kontrol('Bos satir: atilir', BosSatirlariAt('a'#13#10'  '#13#10#13#10'b') = 'a'#13#10'b');
+    Yaz('a'#13#10#13#10'b', 1, 1);
+    Sec(1, 1, 2, 3);
+    Kontrol('Ctrl+Shift+H tusu yutulur', Bas(Ord('H'), [ssCtrl, ssShift]));
+    Kontrol('Bos satir: secimden atilir', Satirlar(Edit) = 'a|b|');
+    Edit.Undo;
+    Kontrol('Bos satir: geri alinir', Satirlar(Edit) = 'a||b|');
+    Yaz('AD', 1, 1);
+    Sec(1, 1, 3, 1);
+    Kontrol('Ctrl+Shift+W tusu yutulur', Bas(Ord('W'), [ssCtrl, ssShift]));
+    Kontrol('Cift tirnak: secim tirnaklanir', Satirlar(Edit) = '"AD"|');
+    Yaz('x''y', 1, 1);
+    Clipboard.AsText := '';
+    Sec(1, 1, 4, 1);
+    Kontrol('Ctrl+Shift+C tusu yutulur', Bas(Ord('C'), [ssCtrl, ssShift]));
+    Kontrol('Delphi: pano dolar, editor degismez', (Clipboard.AsText = '''x''''y''') and (Satirlar(Edit) = 'x''y|'));
+
+    { Blok yorum / parantez / listeyi bol }
+    Kontrol('Blok: sarar', BlokYorumDegistir('a b') = '/* a b */');
+    Kontrol('Blok: kaldirir', BlokYorumDegistir('/* a b */') = 'a b');
+    Kontrol('Blok: icinde */ varsa degismez', BlokYorumDegistir('a */ b') = 'a */ b');
+    Kontrol('Parantez: sarar', ParantezDegistir('a, b') = '(a, b)');
+    Kontrol('Parantez: kaldirir', ParantezDegistir('(a, b)') = 'a, b');
+    Kontrol('Parantez: (a) + (b) kaldirilmaz', ParantezDegistir('(a) + (b)') = '((a) + (b))');
+    Kontrol('Bol: kolonlar satirlara',
+      ListeyiSatirlaraBol('a, b,  c') = 'a,'#13#10'b,'#13#10'c');
+    Kontrol('Bol: parantez ve tirnak icindeki virgul bolmez',
+      ListeyiSatirlaraBol('COALESCE(a, b), ''x,y'', "c,d"') = 'COALESCE(a, b),'#13#10'''x,y'','#13#10'"c,d"');
+    Yaz('select a, b, c', 1, 1);
+    Sec(8, 1, 15, 1);
+    Kontrol('Ctrl+Shift+A tusu yutulur', Bas(Ord('A'), [ssCtrl, ssShift]));
+    Kontrol('Bol: secili yazi bolunur', Satirlar(Edit) = 'select a,|b,|c|');
+    Yaz('x', 1, 1);
+    Sec(1, 1, 2, 1);
+    Kontrol('Ctrl+Shift+X tusu yutulur', Bas(Ord('X'), [ssCtrl, ssShift]));
+    Kontrol('Parantez: secim parantezlenir', Satirlar(Edit) = '(x)|');
+    Sec(1, 1, 4, 1);
+    Bas(Ord('B'), [ssCtrl, ssShift]);
+    Kontrol('Ctrl+Shift+B: secim blok yorum olur', Satirlar(Edit) = '/* (x) */|');
+    Edit.Undo;
+    Kontrol('Blok yorum geri alinir', Satirlar(Edit) = '(x)|');
+
+    { Ters cevir / virgulle birlestir / sayim sorgusu }
+    Kontrol('Ters: satirlar tersine', SatirlariTersCevir('a'#13#10'b'#13#10'c') = 'c'#13#10'b'#13#10'a');
+    Kontrol('Virgul: kirpar, bos atar', SatirlariVirgulleBirlestir(' a'#13#10#13#10'b '#13#10'c') = 'a, b, c');
+    Kontrol('Sayim: sarar, ; atar', SayimSorgusu('select * from t ;') = 'SELECT COUNT(*) FROM ('#13#10'select * from t'#13#10') SAYIM');
+    Kontrol('Sayim: bos sorgu bos', SayimSorgusu('  ; ') = '');
+    Yaz('a'#13#10'b'#13#10'c', 1, 1);
+    Sec(1, 1, 2, 3);
+    Kontrol('Ctrl+Shift+I tusu yutulur', Bas(Ord('I'), [ssCtrl, ssShift]));
+    Kontrol('Ters: secili satirlar tersine', Satirlar(Edit) = 'c|b|a|');
+    Edit.Undo;
+    Kontrol('Ters: geri alinir', Satirlar(Edit) = 'a|b|c|');
+    Sec(1, 1, 2, 3);
+    Kontrol('Ctrl+Shift+M tusu yutulur', Bas(Ord('M'), [ssCtrl, ssShift]));
+    Kontrol('Virgul: secili satirlar tek satir', Satirlar(Edit) = 'a, b, c|');
+    Yaz('select 1;', 1, 1);
+    Kontrol('Ctrl+Shift+N tusu yutulur', Bas(Ord('N'), [ssCtrl, ssShift]));
+    Kontrol('Sayim: secimsiz tum yazi sarilir', Satirlar(Edit) = 'SELECT COUNT(*) FROM (|select 1|) SAYIM|');
+    Edit.Undo;
+    Kontrol('Sayim: geri alinir', Satirlar(Edit) = 'select 1;|');
+
+    { Tekrar at / tirnak / IN yapistir }
+    Kontrol('Tekrar: ilk kalir, sira ve bos satir korunur',
+      TekrarSatirlariAt('a'#13#10'b'#13#10'A '#13#10#13#10'c'#13#10'b') = 'a'#13#10'b'#13#10#13#10'c');
+    Kontrol('Tirnak: tirnaga alir', TirnakDegistir('o''neil') = '''o''''neil''');
+    Kontrol('Tirnak: tirnagi kaldirir', TirnakDegistir('''o''''neil''') = 'o''neil');
+    Kontrol('Tirnak: tek karakter tirnakli sayilmaz', TirnakDegistir('''') = '''''''''');
+    Yaz('a'#13#10'b'#13#10'a'#13#10'c', 1, 1);
+    Sec(1, 1, 2, 4);
+    Kontrol('Ctrl+Shift+R tusu yutulur', Bas(Ord('R'), [ssCtrl, ssShift]));
+    Kontrol('Tekrar: secili satirlardan tekrar atilir', Satirlar(Edit) = 'a|b|c|');
+    Edit.Undo;
+    Kontrol('Tekrar: tek adimda geri alinir', Satirlar(Edit) = 'a|b|a|c|');
+    Yaz('select ali', 1, 1);
+    Sec(8, 1, 11, 1);
+    Kontrol('Ctrl+Shift+Q tusu yutulur', Bas(Ord('Q'), [ssCtrl, ssShift]));
+    Kontrol('Tirnak: secim tirnaklanir', Satirlar(Edit) = 'select ''ali''|');
+    Sec(8, 1, 13, 1);
+    Bas(Ord('Q'), [ssCtrl, ssShift]);
+    Kontrol('Tirnak: ikinci basista kalkar', Satirlar(Edit) = 'select ali|');
+    Clipboard.AsText := 'x'#13#10'y'#13#10'x';
+    Yaz('IN ', 4, 1);
+    Kontrol('Ctrl+Shift+V tusu yutulur', Bas(Ord('V'), [ssCtrl, ssShift]));
+    Kontrol('IN yapistir: panodan liste', Satirlar(Edit) = 'IN (''x'', ''y'')|');
+
+    { Imlecin komutu }
+    Yaz('SELECT 1;'#13#10'SELECT 2;'#13#10#13#10'SELECT 3', 3, 2);
+    Kontrol('Komut: ikinci satirdaki komut', Ed.GecerliKomut = 'SELECT 2');
+    Edit.CaretXY := BufferCoord(1, 1);
+    Kontrol('Komut: ilk komut', Ed.GecerliKomut = 'SELECT 1');
+    Edit.CaretXY := BufferCoord(10, 1);
+    Kontrol('Komut: ayirici ayni satirda ise onceki', Ed.GecerliKomut = 'SELECT 1');
+    Edit.CaretXY := BufferCoord(1, 2);
+    Kontrol('Komut: sonraki satirin basi o satirin komutu', Ed.GecerliKomut = 'SELECT 2');
+    Edit.CaretXY := BufferCoord(5, 4);
+    Kontrol('Komut: son komut (ayiricisiz)', Ed.GecerliKomut = 'SELECT 3');
+    Edit.CaretXY := BufferCoord(1, 3);
+    Kontrol('Komut: bos satirda sonraki komut', Ed.GecerliKomut = 'SELECT 3');
+    Sec(1, 1, 5, 1);
+    Kontrol('Komut: secim varsa secim', Ed.GecerliKomut = 'SELE');
+    Yaz('SELECT '';'' FROM T; -- yorum ;'#13#10'SELECT 2', 4, 1);
+    Kontrol('Komut: tirnak icindeki ; bolmez', Ed.GecerliKomut = 'SELECT '';'' FROM T');
+    Yaz('', 1, 1);
+    Kontrol('Komut: bos yazida bos', Ed.GecerliKomut = '');
+    Kontrol('KomutKonumda: ^ ile SET TERM',
+      KomutKonumda('SET TERM ^ ;'#13#10'CREATE PROCEDURE P AS BEGIN x = 1; END^'#13#10'SET TERM ; ^', 30) <> '');
 
     { Salt okunur ve bos editor }
     Yaz(UC, 1, 2);

@@ -34,6 +34,8 @@ type
     miKayitKarti: TMenuItem;
     miOzet: TMenuItem;
     miDagilim: TMenuItem;
+    miKolonAdlari: TMenuItem;
+    miJson: TMenuItem;
     procedure dsSonucDataChange(Sender: TObject; Field: TField);
     procedure btnDisaAktarClick(Sender: TObject);
     procedure pmSonucPopup(Sender: TObject);
@@ -45,6 +47,8 @@ type
     procedure miKayitKartiClick(Sender: TObject);
     procedure miOzetClick(Sender: TObject);
     procedure miDagilimClick(Sender: TObject);
+    procedure miKolonAdlariClick(Sender: TObject);
+    procedure miJsonClick(Sender: TObject);
   private
     FEditor: TSqlEditor;
     FGrid: TSonucGrid;
@@ -65,6 +69,7 @@ type
     { Acik islemde CREATE/ALTER/DROP calisti: islem bitince agac yenilenir (onaylanmamis yapiyi agac goremez). }
     FIslemdeYapi: Boolean;
     function AktifIslem: TFDTransaction;
+    procedure MetniCalistir(const Metin: string);
     procedure IslemBittiyse;
     procedure SonucuBirak;
     function ParametreleriDoldur(var Komutlar: TArray<string>; out Ozet: string): Boolean;
@@ -99,6 +104,7 @@ type
     destructor Destroy; override;
     procedure Hazirla(SekmeNo: Integer; const Baglanti: string);
     procedure Calistir;
+    procedure GecerliKomutuCalistir;
     procedure PlanGoster;
     procedure IndeksOner(SqlYaz: TSqlGoster);
     procedure GecmisiAc;
@@ -542,6 +548,22 @@ begin
   miInListesi.Enabled := FMenuAlan <> '';
   miKayitKarti.Caption := T('MENU_KAYIT_KARTI');
   miKayitKarti.Enabled := SonucVar;
+  miKolonAdlari.Caption := T('MENU_KOLON_ADLARI');
+  miKolonAdlari.Enabled := SonucVar;
+  miJson.Caption := T('MENU_JSON_KOPYALA');
+  miJson.Enabled := SonucVar;
+end;
+
+{ Sag tik "Kolon adlarini kopyala": A, B, C olarak panoya. }
+procedure TSorguSekme.miKolonAdlariClick(Sender: TObject);
+begin
+  MesajYaz(TF('MSG_KOLON_ADLARI_KOPYALANDI', [FGrid.KolonAdlariniKopyala]));
+end;
+
+{ Sag tik "JSON olarak kopyala": yuklenmis satirlar JSON dizisi olarak panoya. }
+procedure TSorguSekme.miJsonClick(Sender: TObject);
+begin
+  MesajYaz(TF('MSG_TUMU_KOPYALANDI', [FGrid.TumunuJsonKopyala]));
 end;
 
 { Sag tik "Kayit karti": imlecin bulundugu kaydin kolonlari alt alta, ayri pencerede (yalniz okur).
@@ -867,12 +889,23 @@ end;
 { F5 / Calistir dugmesi: secili yazi varsa onu, yoksa tum editoru calistirir.
   Birden fazla komut varsa hepsi sirayla calisir (bkz. CokluKomutCalistir). }
 procedure TSorguSekme.Calistir;
+begin
+  MetniCalistir(FEditor.CalistirilacakMetin);
+end;
+
+{ Ctrl+Enter: secim varsa secimi, yoksa imlecin bulundugu komutu calistirir (F5 tum yaziyi calistirir). }
+procedure TSorguSekme.GecerliKomutuCalistir;
+begin
+  MetniCalistir(FEditor.GecerliKomut);
+end;
+
+procedure TSorguSekme.MetniCalistir(const Metin: string);
 var
   Komutlar: TArray<string>;
   Bag: TAcikBaglanti;
   ParamOzet: string;
 begin
-  Komutlar := KomutlaraBol(FEditor.CalistirilacakMetin);
+  Komutlar := KomutlaraBol(Metin);
   if Length(Komutlar) = 0 then
   begin
     MesajYaz(T('ERR_SORGU_BOS'));
@@ -896,7 +929,7 @@ begin
   end;
   { Onaylanan metin SQL gecmisine yazilir (sifre iceren komutlar yazilmaz, bkz. uSorguGecmisi). }
   try
-    GecmiseEkle(BaglantiAd, FEditor.CalistirilacakMetin);
+    GecmiseEkle(BaglantiAd, Metin);
   except
     { Gecmis dosyasi yazilamazsa sorgu yine calisir. }
   end;

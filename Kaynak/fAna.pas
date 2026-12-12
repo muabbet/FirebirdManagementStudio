@@ -2908,7 +2908,10 @@ begin
   else if AktifCokluSekme <> nil then
     AktifCokluSekme.Calistir
   else if AktifSorguSekmesi <> nil then
-    AktifSorguSekmesi.Calistir;
+    AktifSorguSekmesi.Calistir
+  else if (pcCalisma.ActivePage <> nil) and ((SekmeAl(pcCalisma.ActivePage) <> nil) or
+    (ListeSekmeAl(pcCalisma.ActivePage) <> nil) or (KullanicilarAl(pcCalisma.ActivePage) <> nil)) then
+    miSekmeYenileClick(nil);
 end;
 
 function TfrmAna.CokluSekmeAl(Sayfa: TTabSheet): TCokluSorguSekme;
@@ -3337,6 +3340,12 @@ begin
       AktifProsedurSekmesi.F5Ipucu
     else
       SorguyuCalistir;
+  end
+  else if (Key = VK_RETURN) and (Shift = [ssCtrl]) and (AktifSorguSekmesi <> nil) then
+  begin
+    { Ctrl+Enter: imlecin bulundugu komutu (ya da secimi) calistirir. }
+    Key := 0;
+    AktifSorguSekmesi.GecerliKomutuCalistir;
   end
   else if (Key = Ord('S')) and (ssCtrl in Shift) and (AktifProsedurSekmesi <> nil) then
   begin

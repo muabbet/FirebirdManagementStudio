@@ -133,5 +133,11 @@ object SorguSekme: TSorguSekme
     object miDagilim: TMenuItem
       OnClick = miDagilimClick
     end
+    object miKolonAdlari: TMenuItem
+      OnClick = miKolonAdlariClick
+    end
+    object miJson: TMenuItem
+      OnClick = miJsonClick
+    end
   end
 end
