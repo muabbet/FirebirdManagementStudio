@@ -122,7 +122,14 @@ procedure TfrmCsvAktar.btnSecClick(Sender: TObject);
 begin
   dlgKaydet.FileName := edtDosya.Text;
   if dlgKaydet.Execute then
+  begin
     edtDosya.Text := dlgKaydet.FileName;
+    { Filtreden JSON secildiyse (adi .csv kalmissa) uzanti .json olur; CSV secildiyse tersi. }
+    if (dlgKaydet.FilterIndex = 2) and SameText(ExtractFileExt(edtDosya.Text), '.csv') then
+      edtDosya.Text := ChangeFileExt(edtDosya.Text, '.json')
+    else if (dlgKaydet.FilterIndex = 1) and SameText(ExtractFileExt(edtDosya.Text), '.json') then
+      edtDosya.Text := ChangeFileExt(edtDosya.Text, '.csv');
+  end;
 end;
 
 { INSERT secilince dosya alani gerekmez. }
@@ -225,7 +232,7 @@ var
   Uyarilar: TStringList;
   Saat: TStopwatch;
   SatirSayisi: Int64;
-  Tamam: Boolean;
+  Tamam, JsonMu: Boolean;
 begin
   if chkInsert.Checked then
   begin
@@ -241,8 +248,10 @@ begin
   if FileExists(Dosya) and not OnayIste(TF('ONAY_UZERINE_YAZ', [Dosya, DateTimeToStr(TFile.GetLastWriteTime(Dosya))])) then
     Exit;
   Uyarilar := TStringList.Create;
-  { UTF-8 BOM'lu: Excel cift tiklayinca Turkce karakterleri dogru okur. }
-  Kodlama := TUTF8Encoding.Create(True);
+  { Dosya adi .json ile bitiyorsa JSON yazilir (BOM'suz UTF-8); yoksa CSV: UTF-8 BOM'lu, Excel cift tiklayinca
+    Turkce karakterleri dogru okur. }
+  JsonMu := SameText(ExtractFileExt(Dosya), '.json');
+  Kodlama := TUTF8Encoding.Create(not JsonMu);
   try
     CalisiyorAyarla(True);
     try
@@ -250,7 +259,10 @@ begin
       try
         Yazici := TStreamWriter.Create(Dosya, False, Kodlama);
         try
-          Tamam := CsvAktar(FBag, FSql, Yazici, WindowsCsvSecenekleri, Uyarilar, Ilerle, SatirSayisi);
+          if JsonMu then
+            Tamam := JsonAktar(FBag, FSql, Yazici, Uyarilar, Ilerle, SatirSayisi)
+          else
+            Tamam := CsvAktar(FBag, FSql, Yazici, WindowsCsvSecenekleri, Uyarilar, Ilerle, SatirSayisi);
         finally
           Yazici.Free;
         end;

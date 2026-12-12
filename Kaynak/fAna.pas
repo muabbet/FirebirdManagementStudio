@@ -16,7 +16,7 @@ uses
   Vcl.ImageCollection, Vcl.Clipbrd,
   uDil, uIkon, uSerit, uOnay, uBaglanti, uMetadata, uSorgu, uDDL, fBaglanti, fMetinSor, fMetadataCikar, fYedek,
   fTabloSekme, fSorguSekme, fKullanicilar, fProsedurSekme, fGeneratorDeger, uProsedur, uNesneYonet, uYetki, fYetkiler, fCokluSorgu, fTopluGuncelle, fTabloListe, fSemaFark, fHakkinda, uYonetici, uYedekPlan, fYedekPlan, fVeritabaniOzellik, fBoyut, fTabloKopya, fAktifBaglanti, fTabloTasarim, fBakim, uKlonla, uYedek, fIlerleme, fIndeksOner, uAra, fAra, uSqlDosya, uDokuman, fVeriFark, uGuncelleme, uUygulama,
-  uTetikleyiciDurum, uAciklama, uOturum, uKapatilan, uEditor, fBulDegistir;
+  uTetikleyiciDurum, uAciklama, uOturum, uKapatilan, uEditor, fBulDegistir, fKisayollar;
 
 type
   TAgacTuru = (atKlasor, atBaglanti, atDal, atNesne);
@@ -103,6 +103,8 @@ type
     miTumSekmeleriKapat: TMenuItem;
     miSekmeCogalt: TMenuItem;
     miSekmeGeriAc: TMenuItem;
+    miSekmeAdlandir: TMenuItem;
+    miYolKopyala: TMenuItem;
     procedure FormCreate(Sender: TObject);
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure pcCalismaChange(Sender: TObject);
@@ -185,6 +187,11 @@ type
     procedure miTumSekmeleriKapatClick(Sender: TObject);
     procedure miSekmeCogaltClick(Sender: TObject);
     procedure miSekmeGeriAcClick(Sender: TObject);
+    procedure miSekmeAdlandirClick(Sender: TObject);
+    procedure miYolKopyalaClick(Sender: TObject);
+    procedure btnAgacDaraltClick(Sender: TObject);
+    procedure btnKisayollarClick(Sender: TObject);
+    procedure DugumuAc(Dugme: TTreeNode);
     procedure pmSekmePopup(Sender: TObject);
     procedure tvNesnelerMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
     procedure tvNesnelerKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
@@ -211,6 +218,8 @@ type
     btnSemaFarki: TSeritDugmesi;
     btnAyrinti: TSeritDugmesi;
     btnTumKapat: TSeritDugmesi;
+    btnAgacDaralt: TSeritDugmesi;
+    btnKisayollar: TSeritDugmesi;
     btnCalistir: TSeritDugmesi;
     btnIslemBaslat: TSeritDugmesi;
     btnCommit: TSeritDugmesi;
@@ -628,6 +637,8 @@ begin
   btnBoyut := FSerit.Ekle('GRUP_YONETIM', 'BTN_BOYUT', IKON_VERITABANI, btnBoyutClick);
   btnKullanicilar.ShowHint := True;
   btnAyrinti := FSerit.Ekle('GRUP_GORUNUM', 'BTN_AYRINTI_KAPAT', IKON_VIEW, btnAyrintiClick);
+  btnAgacDaralt := FSerit.Ekle('GRUP_GORUNUM', 'BTN_AGAC_DARALT', IKON_KLASOR, btnAgacDaraltClick);
+  btnKisayollar := FSerit.Ekle('GRUP_GORUNUM', 'BTN_KISAYOLLAR', IKON_PLAN, btnKisayollarClick);
   btnTumKapat := FSerit.Ekle('GRUP_GORUNUM', 'BTN_TUM_KAPAT', IKON_KAPAT, btnTumKapatClick);
 end;
 
@@ -701,6 +712,8 @@ begin
   miTumSekmeleriKapat.Caption := T('MENU_TUM_SEKMELERI_KAPAT');
   miSekmeCogalt.Caption := T('MENU_SEKME_COGALT');
   miSekmeGeriAc.Caption := T('MENU_SEKME_GERI_AC') + #9 + 'Ctrl+Shift+T';
+  miSekmeAdlandir.Caption := T('MENU_SEKME_ADLANDIR');
+  miYolKopyala.Caption := T('MENU_YOL_KOPYALA');
   AyrintiDugmesiniYaz;
   cmbDil.Hint := T('LBL_DIL');
   edtSuzgec.TextHint := T('AGAC_SUZGEC_IPUCU');
@@ -947,6 +960,11 @@ begin
   btnYenile.Enabled := Bag <> nil;
   btnYeniSorgu.Enabled := Bag <> nil;
   btnCalistir.Enabled := AktifSorguSekmesi <> nil;
+  { Pencere basligi: uygulama adi + acik sekmenin basligi. }
+  if pcCalisma.ActivePage <> nil then
+    Caption := T('APP_BASLIK') + ' - ' + pcCalisma.ActivePage.Caption
+  else
+    Caption := T('APP_BASLIK');
   IslemDurumunuYaz;
   btnPlan.Enabled := AktifSorguSekmesi <> nil;
   btnIndeksOner.Enabled := AktifSorguSekmesi <> nil;
@@ -3333,7 +3351,18 @@ end;
   Ctrl+L: komutun planini gosterir. Ctrl+S: aktif sekme prosedur duzenleme sekmesiyse kaydeder. }
 procedure TfrmAna.FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
-  if Key = VK_F5 then
+  if Key = VK_F1 then
+  begin
+    Key := 0;
+    KisayollariGoster;
+  end
+  else if (Key = VK_F5) and (ActiveControl = tvNesneler) then
+  begin
+    { Agac odaktayken F5: secili baglantinin agacini yeniler (Yenile dugmesi). }
+    Key := 0;
+    btnYenileClick(nil);
+  end
+  else if Key = VK_F5 then
   begin
     Key := 0;
     if AktifProsedurSekmesi <> nil then
@@ -3379,6 +3408,30 @@ begin
     { Ctrl+Shift+T: son kapatilan sorgu sekmesini geri acar. }
     Key := 0;
     miSekmeGeriAcClick(nil);
+  end
+  else if (Key = Ord('F')) and (Shift = [ssCtrl]) and (pcCalisma.ActivePage <> nil) and
+    (SekmeAl(pcCalisma.ActivePage) <> nil) then
+  begin
+    { Ctrl+F: tablo sekmesinde filtre kutusuna gecer (sorgu sekmesinde editorun Bul penceresi acilir). }
+    Key := 0;
+    SekmeAl(pcCalisma.ActivePage).FiltreyeOdaklan;
+  end
+  else if (Key = VK_TAB) and ((Shift = [ssCtrl]) or (Shift = [ssCtrl, ssShift])) and (pcCalisma.PageCount > 1) then
+  begin
+    { Ctrl+Tab / Ctrl+Shift+Tab: sonraki / onceki sekme (sondan sonra basa doner). }
+    Key := 0;
+    if ssShift in Shift then
+      pcCalisma.ActivePageIndex := (pcCalisma.ActivePageIndex + pcCalisma.PageCount - 1) mod pcCalisma.PageCount
+    else
+      pcCalisma.ActivePageIndex := (pcCalisma.ActivePageIndex + 1) mod pcCalisma.PageCount;
+    pcCalismaChange(nil);
+  end
+  else if (Shift = [ssAlt]) and (Key >= Ord('1')) and (Key <= Ord('9')) and (Key - Ord('1') < pcCalisma.PageCount) then
+  begin
+    { Alt+1 .. Alt+9: o siradaki sekmeye gecer. }
+    pcCalisma.ActivePageIndex := Key - Ord('1');
+    Key := 0;
+    pcCalismaChange(nil);
   end
   else if (Key = Ord('W')) and (Shift = [ssCtrl]) then
   begin
@@ -3439,6 +3492,12 @@ begin
   begin
     NesneAdiniKopyala(tvNesneler.Selected);
     Key := 0;
+  end
+  else if (Key = VK_RETURN) and (Shift = []) and (tvNesneler.Selected <> nil) then
+  begin
+    { Enter: cift tikla ayni is. }
+    DugumuAc(tvNesneler.Selected);
+    Key := 0;
   end;
 end;
 
@@ -3459,10 +3518,14 @@ end;
 procedure TfrmAna.tvNesnelerDblClick(Sender: TObject);
 var
   Nokta: TPoint;
-  Dugme: TTreeNode;
 begin
   Nokta := tvNesneler.ScreenToClient(Mouse.CursorPos);
-  Dugme := tvNesneler.GetNodeAt(Nokta.X, Nokta.Y);
+  DugumuAc(tvNesneler.GetNodeAt(Nokta.X, Nokta.Y));
+end;
+
+{ Cift tik ve Enter: baglanti kapaliysa baglanir; tablo ve view verisini, Tablolar dali tablo listesini acar. }
+procedure TfrmAna.DugumuAc(Dugme: TTreeNode);
+begin
   if Dugme = nil then
     Exit;
   if (OgeAl(Dugme).Tur = atBaglanti) and (FbAcikBaglanti(OgeAl(Dugme).BaglantiAd) = nil) then
@@ -3579,6 +3642,7 @@ begin
   miMetadataCikar.Visible := (not Bos) and (Tur = atBaglanti) and Acik;
   miYedek.Visible := (not Bos) and (Tur = atBaglanti);
   miKlonla.Visible := (not Bos) and (Tur = atBaglanti);
+  miYolKopyala.Visible := (not Bos) and (Tur = atBaglanti);
   miVeritabaniKopyala.Visible := (not Bos) and (Tur = atBaglanti);
   miAc.Visible := (not Bos) and (Tur = atNesne) and (OgeAl(Dugme).DalNo = DAL_TABLO);
   miBagimliliklar.Visible := miAc.Visible;
@@ -3899,6 +3963,59 @@ begin
   YeniSorgu(Kapatilan.Metin, Kapatilan.Dosya, Kapatilan.BaglantiAd);
 end;
 
+{ Sag tik "Sekmeyi yeniden adlandir": yalniz sekmenin basligi degisir (dosya, sorgu ya da tabloya dokunulmaz). }
+procedure TfrmAna.miSekmeAdlandirClick(Sender: TObject);
+var
+  Ad: string;
+begin
+  if pcCalisma.ActivePage = nil then
+    Exit;
+  Ad := pcCalisma.ActivePage.Caption;
+  if not MetinSor(T('SEKME_ADLANDIR_BASLIK'), T('LBL_SEKME_AD'), Ad, False) then
+    Exit;
+  Ad := Trim(Ad);
+  if Ad = '' then
+    Exit;
+  pcCalisma.ActivePage.Caption := Ad;
+  DurumuGuncelle;
+end;
+
+{ Sag tik "Yolu kopyala": baglantinin sunucu ve veritabani yolu panoya (localhost/3050:C:\yol\veri.fdb gibi). }
+procedure TfrmAna.miYolKopyalaClick(Sender: TObject);
+var
+  Dugme: TTreeNode;
+  Tanim: TBaglantiTanimi;
+begin
+  Dugme := tvNesneler.Selected;
+  if (Dugme = nil) or (OgeAl(Dugme).Tur <> atBaglanti) then
+    Exit;
+  if not KayitliBaglantiBul(OgeAl(Dugme).BaglantiAd, Tanim) then
+    Exit;
+  Clipboard.AsText := BaglantiYolu(Tanim);
+  MesajYaz(TF('MSG_YOL_KOPYALANDI', [BaglantiYolu(Tanim)]));
+end;
+
+{ Gorunum > "Agaci daralt": butun baglantilarin dallari kapanir (baglantilar ve klasorler gorunur kalir). }
+procedure TfrmAna.btnAgacDaraltClick(Sender: TObject);
+var
+  i: Integer;
+begin
+  tvNesneler.Items.BeginUpdate;
+  try
+    for i := 0 to tvNesneler.Items.Count - 1 do
+      if (OgeAl(tvNesneler.Items[i]) <> nil) and (OgeAl(tvNesneler.Items[i]).Tur = atBaglanti) then
+        tvNesneler.Items[i].Collapse(True);
+  finally
+    tvNesneler.Items.EndUpdate;
+  end;
+end;
+
+{ Gorunum > "Kisayollar" (ve F1): tus listesi penceresi. }
+procedure TfrmAna.btnKisayollarClick(Sender: TObject);
+begin
+  KisayollariGoster;
+end;
+
 procedure TfrmAna.miSekmeYenileClick(Sender: TObject);
 var
   Sayfa: TTabSheet;
@@ -3929,6 +4046,7 @@ begin
   miSekmeKapat.Enabled := Sayfa <> nil;
   miSekmeCogalt.Enabled := (Sayfa <> nil) and (SorguSekmeAl(Sayfa) <> nil);
   miSekmeGeriAc.Enabled := KapatilanSayisi > 0;
+  miSekmeAdlandir.Enabled := Sayfa <> nil;
   miTumSekmeleriKapat.Enabled := pcCalisma.PageCount > 0;
   miSekmeYenile.Enabled := (Sayfa <> nil) and
     ((SekmeAl(Sayfa) <> nil) or (ListeSekmeAl(Sayfa) <> nil) or (KullanicilarAl(Sayfa) <> nil));

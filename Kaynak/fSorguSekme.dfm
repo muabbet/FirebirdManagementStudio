@@ -139,5 +139,11 @@ object SorguSekme: TSorguSekme
     object miJson: TMenuItem
       OnClick = miJsonClick
     end
+    object miInsertKopyala: TMenuItem
+      OnClick = miInsertKopyalaClick
+    end
+    object miSqlDegeri: TMenuItem
+      OnClick = miSqlDegeriClick
+    end
   end
 end

@@ -9,7 +9,7 @@ program SonucGridTest;
 uses
   Winapi.Windows, System.SysUtils, System.Classes, System.Variants, Data.DB, Vcl.Forms, Vcl.DBGrids, Vcl.Clipbrd,
   FireDAC.Stan.Intf, FireDAC.Stan.Option, FireDAC.Comp.DataSet, FireDAC.Comp.Client,
-  uSonucGrid, uAra;
+  uSonucGrid, uAra, uAktar;
 
 var
   Cikti: TStringList;
@@ -257,6 +257,13 @@ begin
     Kontrol('JSON: dizi ve sayi', Pano.StartsWith('[' + sLineBreak + '  {"ID": 1, "AD": "Ali", "TARIH": "2026-11-26", "VERI": null}'));
     Kontrol('JSON: NULL null, tirnak kalir', (Pos('"AD": "O''Brien", "TARIH": null', Pano) > 0) and (Pos('"AD": null', Pano) > 0));
     Kontrol('JSON: dizi kapanir', Pano.EndsWith(sLineBreak + ']'));
+    Tablo.RecNo := 2;
+    Grid.SelectedIndex := 1;
+    Kontrol('SQL degeri: metin tirnakli, kesme ikilenir', Sonuc.HucreyiSqlKopyala and (Pano = '''O''''Brien'''));
+    Grid.SelectedIndex := 0;
+    Kontrol('SQL degeri: sayi tirnaksiz', Sonuc.HucreyiSqlKopyala and (Pano = '2'));
+    Grid.SelectedIndex := 2;
+    Kontrol('SQL degeri: NULL', Sonuc.HucreyiSqlKopyala and (Pano = 'NULL'));
     Tablo.EmptyDataSet;
     PanoYaz('X');
     Kontrol('JSON: bos sonucta pano degismez', (Sonuc.TumunuJsonKopyala = 0) and (Pano = 'X'));

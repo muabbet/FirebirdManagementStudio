@@ -74,6 +74,7 @@ type
     miKayitKarti: TMenuItem;
     miKolonAdlari: TMenuItem;
     miKolonlarlaSelect: TMenuItem;
+    miSqlDegeri: TMenuItem;
     miJson: TMenuItem;
     miCogalt: TMenuItem;
     dsKolonlar: TDataSource;
@@ -115,6 +116,7 @@ type
     procedure miKayitKartiClick(Sender: TObject);
     procedure miKolonAdlariClick(Sender: TObject);
     procedure miKolonlarlaSelectClick(Sender: TObject);
+    procedure miSqlDegeriClick(Sender: TObject);
     procedure miJsonClick(Sender: TObject);
     procedure miCogaltClick(Sender: TObject);
   private
@@ -187,6 +189,8 @@ type
     procedure Yukle(Bag: TAcikBaglanti; const Tablo: string; const Filtre: string = '');
     { Sag tik "Yenile": kolonlar, yapi ve ilk satirlar veritabanindan yeniden okunur. }
     procedure Yenile;
+    { Ctrl+F: odak filtre kutusuna gecer (duzenleme kipinde kutu gizlidir, bir sey yapmaz). }
+    procedure FiltreyeOdaklan;
     procedure YazilariYenile;
     { Sag tik "Bagimliliklar": ustteki alt sekmeyi Bagimliliklar'a getirir. }
     procedure BagimliliklariGoster;
@@ -226,6 +230,15 @@ begin
   Result := TabloAdi + ' [' + BaglantiAd + ']';
   if IliskiliAcildi then
     Result := Result + ' (' + T('LBL_FILTRELI') + ')';
+end;
+
+procedure TTabloSekme.FiltreyeOdaklan;
+begin
+  if edtFiltre.Visible and edtFiltre.CanFocus then
+  begin
+    edtFiltre.SetFocus;
+    edtFiltre.SelectAll;
+  end;
 end;
 
 procedure TTabloSekme.Yenile;
@@ -465,6 +478,7 @@ begin
   { Kolon adlari ve JSON kopyalama: her zaman; duzenleme kipinde de calisir (yalniz okur). }
   miKolonAdlari.Caption := T('MENU_KOLON_ADLARI');
   miKolonlarlaSelect.Caption := T('MENU_KOLONLARLA_SELECT');
+  miSqlDegeri.Caption := T('MENU_SQL_DEGERI');
   miJson.Caption := T('MENU_JSON_KOPYALA');
   { Kaydi cogalt: yalniz duzenleme kipinde, tiklanan satirin ustunde. }
   miCogalt.Caption := T('MENU_KAYIT_COGALT');
@@ -497,6 +511,12 @@ end;
 procedure TTabloSekme.miKolonAdlariClick(Sender: TObject);
 begin
   Yaz(TF('MSG_KOLON_ADLARI_KOPYALANDI', [FVeriGrid.KolonAdlariniKopyala]));
+end;
+
+procedure TTabloSekme.miSqlDegeriClick(Sender: TObject);
+begin
+  if FVeriGrid.HucreyiSqlKopyala then
+    Yaz(T('MSG_SQL_DEGERI_KOPYALANDI'));
 end;
 
 procedure TTabloSekme.miKolonlarlaSelectClick(Sender: TObject);

@@ -24,6 +24,7 @@ uses
   uBoyut in 'uBoyut.pas',
   fBoyut in 'fBoyut.pas',
   fBulDegistir in 'fBulDegistir.pas',
+  fKisayollar in 'fKisayollar.pas',
   uEditor in 'uEditor.pas',
   uDDL in 'uDDL.pas',
   uAktar in 'uAktar.pas',

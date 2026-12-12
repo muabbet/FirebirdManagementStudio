@@ -36,6 +36,8 @@ type
     miDagilim: TMenuItem;
     miKolonAdlari: TMenuItem;
     miJson: TMenuItem;
+    miInsertKopyala: TMenuItem;
+    miSqlDegeri: TMenuItem;
     procedure dsSonucDataChange(Sender: TObject; Field: TField);
     procedure btnDisaAktarClick(Sender: TObject);
     procedure pmSonucPopup(Sender: TObject);
@@ -49,6 +51,8 @@ type
     procedure miDagilimClick(Sender: TObject);
     procedure miKolonAdlariClick(Sender: TObject);
     procedure miJsonClick(Sender: TObject);
+    procedure miInsertKopyalaClick(Sender: TObject);
+    procedure miSqlDegeriClick(Sender: TObject);
   private
     FEditor: TSqlEditor;
     FGrid: TSonucGrid;
@@ -552,6 +556,39 @@ begin
   miKolonAdlari.Enabled := SonucVar;
   miJson.Caption := T('MENU_JSON_KOPYALA');
   miJson.Enabled := SonucVar;
+  miInsertKopyala.Caption := T('MENU_INSERT_KOPYALA');
+  miInsertKopyala.Enabled := SonucVar;
+  miSqlDegeri.Caption := T('MENU_SQL_DEGERI');
+  miSqlDegeri.Enabled := SonucVar;
+end;
+
+{ Sag tik "Degeri SQL olarak kopyala": aktif hucre 'metin' / 12 / NULL gibi SQL degeri olarak panoya. }
+procedure TSorguSekme.miSqlDegeriClick(Sender: TObject);
+begin
+  if FGrid.HucreyiSqlKopyala then
+    MesajYaz(T('MSG_SQL_DEGERI_KOPYALANDI'));
+end;
+
+{ Sag tik "Satiri INSERT olarak kopyala": secili satirlar INSERT INTO TABLO_ADI (...) VALUES (...); olarak panoya;
+  hedef tablo adi sorgudan bilinmez, TABLO_ADI yazilir (kullanici degistirir). Hicbir sey calismaz. }
+procedure TSorguSekme.miInsertKopyalaClick(Sender: TObject);
+var
+  Atlanacak: TStringList;
+  Ikili, Mesaj: string;
+  Sayi: Integer;
+begin
+  Atlanacak := TStringList.Create;
+  try
+    Sayi := FGrid.SecimiInsertKopyala('TABLO_ADI', Atlanacak, Ikili);
+  finally
+    Atlanacak.Free;
+  end;
+  if Sayi = 0 then
+    Exit;
+  Mesaj := TF('MSG_INSERT_KOPYALANDI', [Sayi, 'TABLO_ADI']);
+  if Ikili <> '' then
+    Mesaj := Mesaj + sLineBreak + TF('MSG_INSERT_IKILI_ATLANDI', [Ikili]);
+  MesajYaz(Mesaj);
 end;
 
 { Sag tik "Kolon adlarini kopyala": A, B, C olarak panoya. }

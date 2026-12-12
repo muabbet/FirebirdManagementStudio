@@ -97,6 +97,9 @@ type
   TSqlEditor = class(TComponent)
   private
     FEdit: TSynEdit;
+    FSonAranan: string;
+    FSonBuyukKucuk: Boolean;
+    FSonTumKelime: Boolean;
     FRenk: TSynSQLSyn;
     FArama: TSynEditSearch;
     FOneri: TSynCompletionProposal;
@@ -198,6 +201,9 @@ type
     function SeciliMetin: string;
     { Aranani imlecten sonra bulup secer; sona gelince bastan devam eder. Bulunduysa True. }
     function Bul(const Aranan: string; BuyukKucuk, TumKelime: Boolean): Boolean;
+    { F3 / Shift+F3: son aranan yaziyi sonraki / onceki yerde bulur (sona gelince bastan sarar). Henuz arama yoksa tek satirlik
+      secili yaziyi arar, o da yoksa Bul penceresini acar. }
+    procedure SonrakiniBul(Geri: Boolean);
     { Secili yazida ilk eslesmeyi Yeni ile degistirir, sonra siradakini bulur. Degistirildiyse True. }
     function Degistir(const Aranan, Yeni: string; BuyukKucuk, TumKelime: Boolean): Boolean;
     { Tum metinde (birden cok satir seciliyse yalniz secimde) degistirir; kac yer degistigini verir.
@@ -863,6 +869,13 @@ end;
   Ctrl+Shift+7 SynEdit'te 7. yer imini koyardi; burada yorum isine verildi. }
 procedure TSqlEditor.TusBasildi(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
+  { F3: sonraki bul, Shift+F3: onceki bul. }
+  if (Key = VK_F3) and ((Shift = []) or (Shift = [ssShift])) then
+  begin
+    SonrakiniBul(ssShift in Shift);
+    Key := 0;
+    Exit;
+  end;
   { Alt+Yukari / Alt+Asagi: satiri (ya da secili satirlari) tasir. }
   if (Shift = [ssAlt]) and ((Key = VK_UP) or (Key = VK_DOWN)) then
   begin
@@ -1459,11 +1472,48 @@ function TSqlEditor.Bul(const Aranan: string; BuyukKucuk, TumKelime: Boolean): B
 var
   Secenek: TSynSearchOptions;
 begin
+  FSonAranan := Aranan;
+  FSonBuyukKucuk := BuyukKucuk;
+  FSonTumKelime := TumKelime;
   Secenek := AramaSecenekleri(BuyukKucuk, TumKelime);
   Result := FEdit.SearchReplace(Aranan, '', Secenek) > 0;
   { Sona kadar bulunamadiysa bastan bir kez daha bakilir. }
   if not Result then
     Result := FEdit.SearchReplace(Aranan, '', Secenek + [ssoEntireScope]) > 0;
+end;
+
+procedure TSqlEditor.SonrakiniBul(Geri: Boolean);
+var
+  Secenek: TSynSearchOptions;
+begin
+  if FSonAranan = '' then
+  begin
+    if FEdit.SelAvail and (Pos(#10, FEdit.SelText) = 0) then
+    begin
+      FSonAranan := FEdit.SelText;
+      FSonBuyukKucuk := False;
+      FSonTumKelime := False;
+    end
+    else
+    begin
+      if Assigned(BulDegistirGoster) then
+        BulDegistirGoster(Self);
+      Exit;
+    end;
+  end;
+  Secenek := AramaSecenekleri(FSonBuyukKucuk, FSonTumKelime);
+  if Geri then
+  begin
+    Include(Secenek, ssoBackwards);
+    { Geri aramada imlec secili eslesmenin basina alinir; yoksa ayni eslesme tekrar bulunur. }
+    if FEdit.SelAvail then
+    begin
+      FEdit.CaretXY := FEdit.BlockBegin;
+      FEdit.BlockEnd := FEdit.BlockBegin;
+    end;
+  end;
+  if FEdit.SearchReplace(FSonAranan, '', Secenek) = 0 then
+    FEdit.SearchReplace(FSonAranan, '', Secenek + [ssoEntireScope]);
 end;
 
 function TSqlEditor.Degistir(const Aranan, Yeni: string; BuyukKucuk, TumKelime: Boolean): Boolean;

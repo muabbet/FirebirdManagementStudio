@@ -190,6 +190,9 @@ object frmAna: TfrmAna
     OnPopup = pmNesnePopup
     Left = 160
     Top = 560
+    object miYolKopyala: TMenuItem
+      OnClick = miYolKopyalaClick
+    end
     object miAc: TMenuItem
       OnClick = miAcClick
     end
@@ -315,6 +318,9 @@ object frmAna: TfrmAna
     end
     object miSekmeCogalt: TMenuItem
       OnClick = miSekmeCogaltClick
+    end
+    object miSekmeAdlandir: TMenuItem
+      OnClick = miSekmeAdlandirClick
     end
     object miSekmeGeriAc: TMenuItem
       OnClick = miSekmeGeriAcClick

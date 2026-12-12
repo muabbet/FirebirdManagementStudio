@@ -66,6 +66,9 @@ type
     { Sag tik "Kolon adlarini kopyala": gridin gorunen kolon adlari A, B, C olarak panoya; Tablo verilirse
       SELECT A, B, C FROM TABLO olarak. Kopyalanan kolon sayisi doner. }
     function KolonAdlariniKopyala(const Tablo: string = ''): Integer;
+    { Sag tik "Degeri SQL olarak kopyala": aktif hucrenin degeri SQL degeri olarak panoya ('metin', 12, NULL, 'tarih');
+      ikili BLOB'da NULL yazilir. Kopyalandiysa True doner. }
+    function HucreyiSqlKopyala: Boolean;
     { Sag tik "JSON olarak kopyala": YUKLENMIS satirlarin hepsi JSON dizisi (her satir bir nesne) olarak panoya.
       Sayilar sayi, tarihler ISO yazi, NULL null, ikili BLOB null. Sunucudan yeni satir cekilmez. Satir sayisi doner. }
     function TumunuJsonKopyala: Integer;
@@ -82,9 +85,6 @@ function KolonAdiYaz(const Ad: string): string;
 
 { Adlar virgulle: A, B, C. Tablo verilirse "SELECT A, B, C" + satir sonu + "FROM TABLO" olur. }
 function KolonAdlariMetni(Adlar: TStrings; const Tablo: string): string;
-
-{ JSON metni: tirnak, ters bolu ve kontrol karakterleri kacirilir, cift tirnak icinde doner. }
-function JsonYazisi(const Metin: string): string;
 
 const
   { Firebird bir IN listesinde en cok bu kadar deger kabul eder (5.0 oncesi). }
@@ -584,58 +584,12 @@ begin
     Result := 'SELECT ' + Result + sLineBreak + 'FROM ' + KolonAdiYaz(Tablo);
 end;
 
-function JsonYazisi(const Metin: string): string;
-var
-  i: Integer;
+function TSonucGrid.HucreyiSqlKopyala: Boolean;
 begin
-  Result := '"';
-  for i := 1 to Length(Metin) do
-    case Metin[i] of
-      '"': Result := Result + '\"';
-      '\': Result := Result + '\\';
-      #8: Result := Result + '\b';
-      #9: Result := Result + '\t';
-      #10: Result := Result + '\n';
-      #12: Result := Result + '\f';
-      #13: Result := Result + '\r';
-    else
-      if Metin[i] < ' ' then
-        Result := Result + '\u' + IntToHex(Ord(Metin[i]), 4)
-      else
-        Result := Result + Metin[i];
-    end;
-  Result := Result + '"';
-end;
-
-{ Bir alanin JSON degeri. }
-function JsonDegeri(Alan: TField): string;
-var
-  Ayar: TFormatSettings;
-begin
-  Ayar := TFormatSettings.Invariant;
-  if Alan.IsNull or AlanIkiliMi(Alan) then
-    Exit('null');
-  case Alan.DataType of
-    ftSmallint, ftInteger, ftLargeint, ftWord, ftAutoInc, ftShortint, ftByte, ftLongWord:
-      Result := Alan.AsString;
-    ftFloat, ftCurrency, ftSingle, ftExtended:
-      Result := FloatToStr(Alan.AsFloat, Ayar);
-    ftBCD, ftFMTBcd:
-      Result := StringReplace(Alan.AsString, FormatSettings.DecimalSeparator, '.', []);
-    ftBoolean:
-      if Alan.AsBoolean then
-        Result := 'true'
-      else
-        Result := 'false';
-    ftDate:
-      Result := JsonYazisi(FormatDateTime('yyyy-mm-dd', Alan.AsDateTime, Ayar));
-    ftTime:
-      Result := JsonYazisi(FormatDateTime('hh:nn:ss', Alan.AsDateTime, Ayar));
-    ftDateTime, ftTimeStamp:
-      Result := JsonYazisi(FormatDateTime('yyyy-mm-dd"T"hh:nn:ss', Alan.AsDateTime, Ayar));
-  else
-    Result := JsonYazisi(Alan.AsString);
-  end;
+  Result := (FGrid.SelectedField <> nil) and (FGrid.DataSource <> nil) and (FGrid.DataSource.DataSet <> nil) and
+    FGrid.DataSource.DataSet.Active and not FGrid.DataSource.DataSet.IsEmpty;
+  if Result then
+    Clipboard.AsText := AlanSqlDegeri(FGrid.SelectedField);
 end;
 
 function TSonucGrid.KolonAdlariniKopyala(const Tablo: string): Integer;
@@ -689,7 +643,7 @@ begin
           Continue;
         if Satir <> '' then
           Satir := Satir + ', ';
-        Satir := Satir + JsonYazisi(FGrid.Columns[j].FieldName) + ': ' + JsonDegeri(FGrid.Columns[j].Field);
+        Satir := Satir + JsonYazisi(FGrid.Columns[j].FieldName) + ': ' + JsonAlanDegeri(FGrid.Columns[j].Field);
       end;
       if Result > 0 then
         Metin := Metin + ',' + sLineBreak;

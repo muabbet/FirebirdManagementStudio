@@ -216,6 +216,20 @@ begin
     Edit.Undo;
     Kontrol('SonBosluk: geri alinir', Satirlar(Edit) = 'x  |c|a|b|');
 
+    { F3 / Shift+F3 }
+    Yaz('foo bar foo'#13#10'baz foo', 1, 1);
+    Kontrol('F3: ilk bulma', Ed.Bul('foo', False, False) and (Edit.BlockBegin.Char = 1) and (Edit.BlockBegin.Line = 1));
+    Kontrol('F3 tusu yutulur', Bas(VK_F3, []));
+    Kontrol('F3: ayni satirdaki sonraki', (Edit.BlockBegin.Char = 9) and (Edit.BlockBegin.Line = 1));
+    Bas(VK_F3, []);
+    Kontrol('F3: sonraki satirdaki', (Edit.BlockBegin.Char = 5) and (Edit.BlockBegin.Line = 2));
+    Bas(VK_F3, []);
+    Kontrol('F3: sona gelince bastan sarar', (Edit.BlockBegin.Char = 1) and (Edit.BlockBegin.Line = 1));
+    Kontrol('Shift+F3 tusu yutulur', Bas(VK_F3, [ssShift]));
+    Kontrol('Shift+F3: geriye sarar', (Edit.BlockBegin.Char = 5) and (Edit.BlockBegin.Line = 2));
+    Bas(VK_F3, [ssShift]);
+    Kontrol('Shift+F3: onceki', (Edit.BlockBegin.Char = 9) and (Edit.BlockBegin.Line = 1));
+
     { Delphi dizgesi / cift tirnak / bos satir }
     Kontrol('Delphi: tek satir', DelphiDizgesi('select ''a''') = '''select ''''a''''''');
     Kontrol('Delphi: satirlar baglanir', DelphiDizgesi('a'#13#10'b') = '''a'' + sLineBreak +'#13#10'''b''');

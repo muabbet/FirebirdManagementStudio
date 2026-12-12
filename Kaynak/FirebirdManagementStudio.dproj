@@ -100,6 +100,7 @@
         <DCCReference Include="uBoyut.pas"/>
         <DCCReference Include="fBoyut.pas"/>
         <DCCReference Include="fBulDegistir.pas"/>
+        <DCCReference Include="fKisayollar.pas"/>
         <DCCReference Include="uEditor.pas"/>
         <DCCReference Include="uDDL.pas"/>
         <DCCReference Include="uAktar.pas"/>

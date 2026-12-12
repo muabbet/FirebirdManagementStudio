@@ -578,6 +578,9 @@ object TabloSekme: TTabloSekme
     object miKolonlarlaSelect: TMenuItem
       OnClick = miKolonlarlaSelectClick
     end
+    object miSqlDegeri: TMenuItem
+      OnClick = miSqlDegeriClick
+    end
     object miJson: TMenuItem
       OnClick = miJsonClick
     end

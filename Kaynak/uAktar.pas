@@ -51,6 +51,16 @@ function CsvAktar(Bag: TAcikBaglanti; const Sql: string; Yazici: TTextWriter; co
 function InsertScriptiUret(Bag: TAcikBaglanti; const Sql, Tablo: string; Yazici: TTextWriter;
   Uyarilar: TStrings; Ilerleme: TCsvIlerlemesi; out SatirSayisi: Int64): Boolean;
 
+{ JSON metni: tirnak, ters bolu ve kontrol karakterleri kacirilir, cift tirnak icinde doner. }
+function JsonYazisi(const Metin: string): string;
+
+{ Alanin gecerli satirdaki degeri JSON degeri olarak (sayi, "yazi", ISO tarih, true/false, null; ikili BLOB null). }
+function JsonAlanDegeri(Alan: TField): string;
+
+{ Sql'i yeni, salt okunur bir islemle yeniden calistirir ve tum satirlari JSON dizisi olarak Yazici'ya yazar. }
+function JsonAktar(Bag: TAcikBaglanti; const Sql: string; Yazici: TTextWriter; Uyarilar: TStrings;
+  Ilerleme: TCsvIlerlemesi; out SatirSayisi: Int64): Boolean;
+
 { Sql'i yeni, salt okunur, anlik goruntulu bir islemle acar (Islem ve Sorgu cagiranin, o serbest birakir; once
   Sorgu.Free, sonra Islem.Rollback ve Islem.Free). CSV, INSERT script ve veri farki ayni yolu kullanir. }
 procedure SaltOkunurSorguAc(Bag: TAcikBaglanti; const Sql: string; Islem: TFDTransaction; Sorgu: TFDQuery);
@@ -371,6 +381,126 @@ function AlanIkiliMi(Alan: TField): Boolean;
 begin
   Result := KolonTuruBul(Alan) = ktIkili;
 end;
+
+{ Sql'in tum satirlarini JSON dizisi olarak yazar (her satir bir nesne; ayni salt okunur islem, parca parca okuma).
+  Sayilar sayi, tarihler ISO yazi, NULL null; ikili BLOB null yazilir ve Uyarilar'a cumle eklenir. Iptalde False doner. }
+function JsonAktar(Bag: TAcikBaglanti; const Sql: string; Yazici: TTextWriter; Uyarilar: TStrings;
+  Ilerleme: TCsvIlerlemesi; out SatirSayisi: Int64): Boolean;
+var
+  Islem: TFDTransaction;
+  Sorgu: TFDQuery;
+  Satir, Atlanan: string;
+  i: Integer;
+  Iptal: Boolean;
+begin
+  SatirSayisi := 0;
+  Result := True;
+  Iptal := False;
+  Islem := TFDTransaction.Create(nil);
+  Sorgu := TFDQuery.Create(nil);
+  try
+    SaltOkunurSorguAc(Bag, Sql, Islem, Sorgu);
+    Atlanan := '';
+    for i := 0 to Sorgu.FieldCount - 1 do
+      if AlanIkiliMi(Sorgu.Fields[i]) then
+      begin
+        if Atlanan <> '' then
+          Atlanan := Atlanan + ', ';
+        Atlanan := Atlanan + Sorgu.Fields[i].FieldName;
+      end;
+    Yazici.Write('[');
+    while not Sorgu.Eof do
+    begin
+      Satir := '';
+      for i := 0 to Sorgu.FieldCount - 1 do
+      begin
+        if i > 0 then
+          Satir := Satir + ', ';
+        Satir := Satir + JsonYazisi(Sorgu.Fields[i].FieldName) + ': ' + JsonAlanDegeri(Sorgu.Fields[i]);
+      end;
+      if SatirSayisi > 0 then
+        Yazici.Write(',');
+      Yazici.Write(sLineBreak + '  {' + Satir + '}');
+      Inc(SatirSayisi);
+      if (SatirSayisi mod ILERLEME_ARALIGI = 0) and Assigned(Ilerleme) then
+      begin
+        Ilerleme(SatirSayisi, Iptal);
+        if Iptal then
+        begin
+          Result := False;
+          Break;
+        end;
+      end;
+      Sorgu.Next;
+    end;
+    Yazici.Write(sLineBreak + ']' + sLineBreak);
+    Yazici.Flush;
+    if Assigned(Ilerleme) and Result then
+      Ilerleme(SatirSayisi, Iptal);
+    if Atlanan <> '' then
+      Uyarilar.Add(TF('AKTAR_UYARI_BLOB_NULL', [Atlanan]));
+  finally
+    Sorgu.Free;
+    if Islem.Active then
+      Islem.Rollback;
+    Islem.Free;
+  end;
+end;
+
+function JsonYazisi(const Metin: string): string;
+var
+  i: Integer;
+begin
+  Result := '"';
+  for i := 1 to Length(Metin) do
+    case Metin[i] of
+      '"': Result := Result + '\"';
+      '\': Result := Result + '\\';
+      #8: Result := Result + '\b';
+      #9: Result := Result + '\t';
+      #10: Result := Result + '\n';
+      #12: Result := Result + '\f';
+      #13: Result := Result + '\r';
+    else
+      if Metin[i] < ' ' then
+        Result := Result + '\u' + IntToHex(Ord(Metin[i]), 4)
+      else
+        Result := Result + Metin[i];
+    end;
+  Result := Result + '"';
+end;
+
+{ Bir alanin JSON degeri. }
+function JsonAlanDegeri(Alan: TField): string;
+var
+  Ayar: TFormatSettings;
+begin
+  Ayar := TFormatSettings.Invariant;
+  if Alan.IsNull or AlanIkiliMi(Alan) then
+    Exit('null');
+  case Alan.DataType of
+    ftSmallint, ftInteger, ftLargeint, ftWord, ftAutoInc, ftShortint, ftByte, ftLongWord:
+      Result := Alan.AsString;
+    ftFloat, ftCurrency, ftSingle, ftExtended:
+      Result := FloatToStr(Alan.AsFloat, Ayar);
+    ftBCD, ftFMTBcd:
+      Result := StringReplace(Alan.AsString, FormatSettings.DecimalSeparator, '.', []);
+    ftBoolean:
+      if Alan.AsBoolean then
+        Result := 'true'
+      else
+        Result := 'false';
+    ftDate:
+      Result := JsonYazisi(FormatDateTime('yyyy-mm-dd', Alan.AsDateTime, Ayar));
+    ftTime:
+      Result := JsonYazisi(FormatDateTime('hh:nn:ss', Alan.AsDateTime, Ayar));
+    ftDateTime, ftTimeStamp:
+      Result := JsonYazisi(FormatDateTime('yyyy-mm-dd"T"hh:nn:ss', Alan.AsDateTime, Ayar));
+  else
+    Result := JsonYazisi(Alan.AsString);
+  end;
+end;
+
 
 function InsertScriptiUret(Bag: TAcikBaglanti; const Sql, Tablo: string; Yazici: TTextWriter;
   Uyarilar: TStrings; Ilerleme: TCsvIlerlemesi; out SatirSayisi: Int64): Boolean;

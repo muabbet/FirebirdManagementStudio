@@ -921,6 +921,31 @@ begin
   end;
 end;
 
+{ JSON dosyasi: JsonAktar tek SELECT'i dizi olarak yazar (sayi, kacirilmis yazi, NULL, tarih). }
+procedure JsonTesti;
+var
+  Yazici: TStringWriter;
+  Uyarilar: TStringList;
+  Satir: Int64;
+  Metin: string;
+  Tamam: Boolean;
+begin
+  Yazici := TStringWriter.Create;
+  Uyarilar := TStringList.Create;
+  try
+    Tamam := JsonAktar(Bag, 'SELECT 1 AS A, ''x"y'' AS B, CAST(NULL AS VARCHAR(5)) AS C, ' +
+      'CAST(''2026-12-12'' AS DATE) AS D FROM RDB$DATABASE', Yazici, Uyarilar, nil, Satir);
+    Metin := Yazici.ToString;
+    Kontrol('JSON: tamamlandi, 1 satir', Tamam and (Satir = 1));
+    Kontrol('JSON: dizi biciminde', Metin = '[' + sLineBreak + '  {"A": 1, "B": "x\"y", "C": null, "D": "2026-12-12"}' +
+      sLineBreak + ']' + sLineBreak);
+    Kontrol('JSON: uyari yok', Uyarilar.Count = 0);
+  finally
+    Uyarilar.Free;
+    Yazici.Free;
+  end;
+end;
+
 procedure InsertTesti(N: Integer);
 var
   Mantik, Script, Kopya, Asil: string;
@@ -1067,6 +1092,8 @@ begin
       SaltOkunurTesti;
       Cikti.Add('--- 7. Hatalar ---');
       HataTestleri(Tanim);
+      Cikti.Add('--- 8b. JSON dosyasi ---');
+      JsonTesti;
       Cikti.Add('--- 8. INSERT script ---');
       InsertTesti(N);
       Milyon := Ortam('AKTAR_MILYON', '');
