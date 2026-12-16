@@ -19,7 +19,7 @@ type
   end;
 
 const
-  KISAYOLLAR: array[0..42] of TKisayol = (
+  KISAYOLLAR: array[0..28] of TKisayol = (
     (Tus: 'F5'; Anahtar: 'KS_F5'),
     (Tus: 'Ctrl+Enter'; Anahtar: 'KS_CTRL_ENTER'),
     (Tus: 'Ctrl+L'; Anahtar: 'KS_PLAN'),
@@ -44,23 +44,9 @@ const
     (Tus: 'Ctrl+U / Ctrl+Shift+U'; Anahtar: 'KS_HARF'),
     (Tus: 'Ctrl+Shift+F'; Anahtar: 'KS_BICIMLE'),
     (Tus: 'Ctrl++ / Ctrl+- / Ctrl+0'; Anahtar: 'KS_YAZI_BOYU'),
-    (Tus: 'Ctrl+Shift+B'; Anahtar: 'KS_BLOK_YORUM'),
-    (Tus: 'Ctrl+Shift+X'; Anahtar: 'KS_PARANTEZ'),
-    (Tus: 'Ctrl+Shift+Q'; Anahtar: 'KS_TEK_TIRNAK'),
-    (Tus: 'Ctrl+Shift+W'; Anahtar: 'KS_CIFT_TIRNAK'),
-    (Tus: 'Ctrl+Shift+J'; Anahtar: 'KS_BIRLESTIR'),
-    (Tus: 'Ctrl+Shift+M'; Anahtar: 'KS_VIRGULLE_BIRLESTIR'),
-    (Tus: 'Ctrl+Shift+A'; Anahtar: 'KS_LISTEYI_BOL'),
-    (Tus: 'Ctrl+Shift+Y'; Anahtar: 'KS_SIRALA'),
-    (Tus: 'Ctrl+Shift+I'; Anahtar: 'KS_TERS'),
-    (Tus: 'Ctrl+Shift+R'; Anahtar: 'KS_TEKRAR_AT'),
-    (Tus: 'Ctrl+Shift+H'; Anahtar: 'KS_BOS_SATIR_AT'),
-    (Tus: 'Ctrl+Shift+E'; Anahtar: 'KS_SON_BOSLUK'),
     (Tus: 'Ctrl+Shift+L'; Anahtar: 'KS_IN_LISTESI'),
     (Tus: 'Ctrl+Shift+V'; Anahtar: 'KS_IN_YAPISTIR'),
-    (Tus: 'Ctrl+Shift+N'; Anahtar: 'KS_SAYIM'),
-    (Tus: 'Ctrl+Shift+C'; Anahtar: 'KS_DELPHI'),
-    (Tus: 'Ctrl+Z / Ctrl+Y'; Anahtar: 'KS_GERI_AL'),
+    (Tus: 'Ctrl+Z / Ctrl+Shift+Z'; Anahtar: 'KS_GERI_AL'),
     (Tus: 'Tab / Shift+Tab'; Anahtar: 'KS_GIRINTI'),
     (Tus: 'F1'; Anahtar: 'KS_F1')
   );
