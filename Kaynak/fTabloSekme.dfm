@@ -581,6 +581,9 @@ object TabloSekme: TTabloSekme
     object miSqlDegeri: TMenuItem
       OnClick = miSqlDegeriClick
     end
+    object miToplam: TMenuItem
+      OnClick = miToplamClick
+    end
     object miJson: TMenuItem
       OnClick = miJsonClick
     end

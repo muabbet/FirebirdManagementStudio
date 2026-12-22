@@ -7,7 +7,7 @@ unit fGecmis;
 interface
 
 uses
-  System.SysUtils, System.Classes, Vcl.Controls, Vcl.Forms, Vcl.StdCtrls, Vcl.ExtCtrls, Vcl.ComCtrls,
+  System.SysUtils, System.Classes, Vcl.Controls, Vcl.Forms, Vcl.StdCtrls, Vcl.ExtCtrls, Vcl.ComCtrls, System.StrUtils,
   uDil, uOnay, uSorguGecmisi, fMetinSor;
 
 type
@@ -26,6 +26,8 @@ type
     btnSil: TButton;
     btnTemizle: TButton;
     btnKapat: TButton;
+    edtAra: TEdit;
+    procedure edtAraChange(Sender: TObject);
     procedure pgSekmelerChange(Sender: TObject);
     procedure lvGecmisSelectItem(Sender: TObject; Item: TListItem; Selected: Boolean);
     procedure lvSikSelectItem(Sender: TObject; Item: TListItem; Selected: Boolean);
@@ -45,6 +47,8 @@ type
     procedure SikiDoldur;
     procedure DugmeleriAyarla;
     function SeciliSql: string;
+    function SeciliSira(Liste: TListView): Integer;
+    function Uyuyor(const Metin: string): Boolean;
   end;
 
 { Pencereyi gosterir. EditorMetni: aktif sorgu sekmesindeki yazi ("Editordekini ekle" icin).
@@ -86,6 +90,7 @@ begin
   lvSik.Columns[0].Caption := T('GECMIS_KOL_AD');
   lvSik.Columns[1].Caption := T('GECMIS_KOL_SQL');
   lblNot.Caption := T('GECMIS_NOT');
+  edtAra.TextHint := T('GECMIS_ARA');
   btnEditore.Caption := T('GECMIS_EDITORE');
   btnSikEkle.Caption := T('GECMIS_SIKA_EKLE');
   btnEditordekiniEkle.Caption := T('GECMIS_EDITORDEKINI_EKLE');
@@ -110,15 +115,21 @@ procedure TfrmGecmis.GecmisiDoldur;
 var
   Kayit: TGecmisKaydi;
   Satir: TListItem;
+  i: Integer;
 begin
   FGecmis := GecmisiOku;
   lvGecmis.Items.Clear;
-  for Kayit in FGecmis do
+  { Aramaya uymayanlar listeye girmez; kaydin asil sirasi satirin Data'sinda durur. }
+  for i := 0 to High(FGecmis) do
   begin
+    Kayit := FGecmis[i];
+    if not Uyuyor(Kayit.Baglanti + ' ' + Kayit.Sql) then
+      Continue;
     Satir := lvGecmis.Items.Add;
     Satir.Caption := Kayit.Zaman;
     Satir.SubItems.Add(Kayit.Baglanti);
     Satir.SubItems.Add(TekSatir(Kayit.Sql));
+    Satir.Data := Pointer(NativeInt(i));
   end;
 end;
 
@@ -126,15 +137,40 @@ procedure TfrmGecmis.SikiDoldur;
 var
   Sorgu: TSikSorgu;
   Satir: TListItem;
+  i: Integer;
 begin
   FSik := SikSorgulariOku;
   lvSik.Items.Clear;
-  for Sorgu in FSik do
+  for i := 0 to High(FSik) do
   begin
+    Sorgu := FSik[i];
+    if not Uyuyor(Sorgu.Ad + ' ' + Sorgu.Sql) then
+      Continue;
     Satir := lvSik.Items.Add;
     Satir.Caption := Sorgu.Ad;
     Satir.SubItems.Add(TekSatir(Sorgu.Sql));
+    Satir.Data := Pointer(NativeInt(i));
   end;
+end;
+
+function TfrmGecmis.Uyuyor(const Metin: string): Boolean;
+begin
+  Result := (Trim(edtAra.Text) = '') or ContainsText(Metin, Trim(edtAra.Text));
+end;
+
+{ Listede secili satirin FGecmis / FSik icindeki sirasi; secim yoksa -1. }
+function TfrmGecmis.SeciliSira(Liste: TListView): Integer;
+begin
+  Result := -1;
+  if Liste.Selected <> nil then
+    Result := NativeInt(Liste.Selected.Data);
+end;
+
+procedure TfrmGecmis.edtAraChange(Sender: TObject);
+begin
+  GecmisiDoldur;
+  SikiDoldur;
+  DugmeleriAyarla;
 end;
 
 { Hangi sekme aciksa onun dugmeleri gorunur; secim yoksa secime bagli dugmeler pasif. }
@@ -157,15 +193,22 @@ end;
 
 { Aktif sekmedeki secili satirin SQL'i; secim yoksa bos. }
 function TfrmGecmis.SeciliSql: string;
+var
+  Sira: Integer;
 begin
   Result := '';
   if pgSekmeler.ActivePage = tsGecmis then
   begin
-    if lvGecmis.ItemIndex >= 0 then
-      Result := FGecmis[lvGecmis.ItemIndex].Sql;
+    Sira := SeciliSira(lvGecmis);
+    if (Sira >= 0) and (Sira <= High(FGecmis)) then
+      Result := FGecmis[Sira].Sql;
   end
-  else if lvSik.ItemIndex >= 0 then
-    Result := FSik[lvSik.ItemIndex].Sql;
+  else
+  begin
+    Sira := SeciliSira(lvSik);
+    if (Sira >= 0) and (Sira <= High(FSik)) then
+      Result := FSik[Sira].Sql;
+  end;
 end;
 
 procedure TfrmGecmis.pgSekmelerChange(Sender: TObject);
@@ -234,12 +277,15 @@ end;
 
 { Sik kullanilanlardan secili olani listeden cikarir (net onayla). }
 procedure TfrmGecmis.btnSilClick(Sender: TObject);
+var
+  Sira: Integer;
 begin
-  if lvSik.ItemIndex < 0 then
+  Sira := SeciliSira(lvSik);
+  if Sira < 0 then
     Exit;
-  if not OnayIste(TF('GECMIS_ONAY_SIL', [FSik[lvSik.ItemIndex].Ad])) then
+  if not OnayIste(TF('GECMIS_ONAY_SIL', [FSik[Sira].Ad])) then
     Exit;
-  SikSorguSil(lvSik.ItemIndex);
+  SikSorguSil(Sira);
   SikiDoldur;
   DugmeleriAyarla;
 end;

@@ -237,6 +237,15 @@ object frmBaglanti: TfrmBaglanti
       Height = 25
       PasswordChar = '*'
       TabOrder = 6
+      OnChange = edtSifreChange
+    end
+    object chkGoster: TCheckBox
+      Left = 340
+      Top = 172
+      Width = 128
+      Height = 20
+      TabOrder = 12
+      OnClick = chkGosterClick
     end
     object lblKarakter: TLabel
       Left = 12
@@ -313,12 +322,28 @@ object frmBaglanti: TfrmBaglanti
       TabOrder = 8
       OnClick = btnAlgilaClick
     end
+    object btnSina: TButton
+      Left = 352
+      Top = 246
+      Width = 100
+      Height = 27
+      Constraints.MinWidth = 100
+      TabOrder = 10
+      OnClick = btnSinaClick
+    end
     object chkSifreKaydet: TCheckBox
       Left = 12
       Top = 288
       Width = 456
       Height = 21
       TabOrder = 8
+    end
+    object chkCanli: TCheckBox
+      Left = 12
+      Top = 312
+      Width = 456
+      Height = 21
+      TabOrder = 11
     end
   end
   object dlgAc: TOpenDialog

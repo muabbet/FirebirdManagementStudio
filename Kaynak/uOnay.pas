@@ -11,6 +11,8 @@ uses
 
 function OnayIste(const Soru: string): Boolean;
 procedure UyariGoster(const Metin: string);
+{ Basarili sonuc bildirimi: uyari degil bilgi simgesi. }
+procedure BilgiGoster(const Baslik, Metin: string);
 { Degisiklik kaydedilsin mi? mrYes = kaydet, mrNo = kaydetme, mrCancel = vazgec. }
 function KaydetSor(const Soru: string): TModalResult;
 { Acik islem ne olsun? mrYes = Commit, mrNo = Rollback, mrCancel = vazgec. }
@@ -132,6 +134,20 @@ begin
       Sag := Dugmeler[i].Left - Bosluk;
     end;
     Result := Pencere.ShowModal;
+  finally
+    Pencere.Free;
+  end;
+end;
+
+procedure BilgiGoster(const Baslik, Metin: string);
+var
+  Pencere: TForm;
+begin
+  Pencere := CreateMessageDialog(Metin, mtInformation, [mbOK], mbOK);
+  try
+    Pencere.Caption := Baslik;
+    DugmeYazilariniYaz(Pencere);
+    Pencere.ShowModal;
   finally
     Pencere.Free;
   end;

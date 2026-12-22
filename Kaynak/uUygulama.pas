@@ -19,10 +19,19 @@ procedure UygulamaKimliginiAyarla;
 { Adresi kullanicinin varsayilan tarayicisinda acar. }
 procedure AdresiAc(const Adres: string);
 
+{ Dosya Gezgini'ni dosyanin klasorunde, dosya secili olarak acar. }
+procedure KlasordeGoster(const Dosya: string);
+
+{ Uzun suren bir is bitti: kullanici o sirada baska bir programdaysa gorev cubugundaki dugme yanip soner. }
+procedure ArkaPlandaysaUyar(BaslangicTik: UInt64);
+
 implementation
 
 uses
-  Winapi.Windows, Winapi.ShellAPI, Winapi.ShlObj;
+  Winapi.Windows, Winapi.ShellAPI, Winapi.ShlObj, System.SysUtils, Vcl.Forms;
+
+const
+  UZUN_IS_MS = 5000;
 
 procedure UygulamaKimliginiAyarla;
 begin
@@ -32,6 +41,29 @@ end;
 procedure AdresiAc(const Adres: string);
 begin
   ShellExecute(0, 'open', PChar(Adres), nil, nil, SW_SHOWNORMAL);
+end;
+
+procedure KlasordeGoster(const Dosya: string);
+begin
+  ShellExecute(0, 'open', 'explorer.exe', PChar('/select,"' + ExpandFileName(Dosya) + '"'), nil, SW_SHOWNORMAL);
+end;
+
+procedure ArkaPlandaysaUyar(BaslangicTik: UInt64);
+var
+  Bilgi: TFlashWInfo;
+  Surec: DWORD;
+begin
+  if GetTickCount64 - BaslangicTik < UZUN_IS_MS then
+    Exit;
+  Surec := 0;
+  GetWindowThreadProcessId(GetForegroundWindow, @Surec);
+  if Surec = GetCurrentProcessId then
+    Exit;
+  Bilgi := Default(TFlashWInfo);
+  Bilgi.cbSize := SizeOf(Bilgi);
+  Bilgi.hwnd := Application.MainFormHandle;
+  Bilgi.dwFlags := FLASHW_ALL or FLASHW_TIMERNOFG;
+  FlashWindowEx(Bilgi);
 end;
 
 end.

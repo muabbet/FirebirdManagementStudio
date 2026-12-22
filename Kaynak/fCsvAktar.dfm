@@ -2,7 +2,7 @@ object frmCsvAktar: TfrmCsvAktar
   Left = 0
   Top = 0
   BorderStyle = bsDialog
-  ClientHeight = 196
+  ClientHeight = 220
   ClientWidth = 560
   Color = clBtnFace
   Font.Charset = DEFAULT_CHARSET
@@ -27,9 +27,16 @@ object frmCsvAktar: TfrmCsvAktar
     TabOrder = 3
     OnClick = chkInsertClick
   end
+  object chkKlasor: TCheckBox
+    Left = 12
+    Top = 100
+    Width = 536
+    Height = 21
+    TabOrder = 4
+  end
   object lblDurum: TLabel
     Left = 12
-    Top = 106
+    Top = 128
     Width = 536
     Height = 36
     AutoSize = False
@@ -53,7 +60,7 @@ object frmCsvAktar: TfrmCsvAktar
   end
   object pnlAlt: TPanel
     Left = 0
-    Top = 144
+    Top = 168
     Width = 560
     Height = 52
     Align = alBottom

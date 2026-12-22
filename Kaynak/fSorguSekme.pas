@@ -11,7 +11,7 @@ uses
   Winapi.Windows, Winapi.Messages, System.SysUtils, System.Classes, System.Generics.Collections, Data.DB, Vcl.Controls, Vcl.Forms, Vcl.ExtCtrls,
   Vcl.StdCtrls, Vcl.Grids, Vcl.DBGrids, Vcl.Dialogs, Vcl.Menus,
   FireDAC.Comp.Client,
-  uDil, uPaket, uOnay, uBaglanti, uMetadata, uSorgu, uEditor, uSonucGrid, uCokluSorgu, uAktar, fCsvAktar, uKullanici, fIndeksOner, uSorguGecmisi, fGecmis, uFiltreSatiri, uSqlDosya, uParametre, fParametre, fKayitKarti, fBulDegistir, uFiltre;
+  uDil, uPaket, uOnay, uBaglanti, uMetadata, uSorgu, uEditor, uSonucGrid, uCokluSorgu, uAktar, fCsvAktar, uKullanici, uUygulama, fIndeksOner, uSorguGecmisi, fGecmis, uFiltreSatiri, uSqlDosya, uParametre, fParametre, fKayitKarti, fBulDegistir, uFiltre;
 
 type
   TSorguSekme = class(TFrame)
@@ -38,6 +38,7 @@ type
     miJson: TMenuItem;
     miInsertKopyala: TMenuItem;
     miSqlDegeri: TMenuItem;
+    miToplam: TMenuItem;
     procedure dsSonucDataChange(Sender: TObject; Field: TField);
     procedure btnDisaAktarClick(Sender: TObject);
     procedure pmSonucPopup(Sender: TObject);
@@ -53,6 +54,7 @@ type
     procedure miJsonClick(Sender: TObject);
     procedure miInsertKopyalaClick(Sender: TObject);
     procedure miSqlDegeriClick(Sender: TObject);
+    procedure miToplamClick(Sender: TObject);
   private
     FEditor: TSqlEditor;
     FGrid: TSonucGrid;
@@ -65,6 +67,8 @@ type
     FMenuAlan: string;
     { Sag tik bir kolon basligindaysa o kolon (kolon ozeti icin); degilse bos. }
     FOzetAlan: string;
+    { Birden fazla satir seciliyken sag tiklanan sayi kolonu (secim toplami icin); degilse bos. }
+    FToplamAlan: string;
     { Sorgu parametrelerinin (:AD) son yazilan degerleri, "AD=deger"; bir sonraki calistirmada kutuya gelir. }
     FParametreler: TStringList;
     { Elle islem (seritte Islem baslat): aciksa komutlar bunun icinde calisir, Commit/Rollback'e kadar kalici olmaz.
@@ -516,6 +520,7 @@ var
 begin
   FMenuAlan := '';
   FOzetAlan := '';
+  FToplamAlan := '';
   Veri := dsSonuc.DataSet;
   SonucVar := (Veri <> nil) and Veri.Active and not Veri.IsEmpty;
   Nokta := gridSonuc.ScreenToClient(Mouse.CursorPos);
@@ -529,6 +534,9 @@ begin
     end;
     if InListesineUygunMu(gridSonuc.Columns[Koordinat.X - 1].Field) then
       FMenuAlan := gridSonuc.Columns[Koordinat.X - 1].FieldName;
+    if (Koordinat.Y > 0) and (gridSonuc.SelectedRows.Count > 1) and
+      (gridSonuc.Columns[Koordinat.X - 1].Field <> nil) and SayisalAlanMi(gridSonuc.Columns[Koordinat.X - 1].Field) then
+      FToplamAlan := gridSonuc.Columns[Koordinat.X - 1].FieldName;
     { Ozet yalniz basliga sag tiklayinca ve yeniden okunabilen tek SELECT sonucunda. }
     if (Koordinat.Y = 0) and (FTemelSql <> '') and FiltreyeUygunMu(gridSonuc.Columns[Koordinat.X - 1].Field) then
       FOzetAlan := gridSonuc.Columns[Koordinat.X - 1].FieldName;
@@ -560,9 +568,20 @@ begin
   miInsertKopyala.Enabled := SonucVar;
   miSqlDegeri.Caption := T('MENU_SQL_DEGERI');
   miSqlDegeri.Enabled := SonucVar;
+  miToplam.Caption := T('MENU_SECIM_TOPLAM');
+  miToplam.Visible := FToplamAlan <> '';
 end;
 
 { Sag tik "Degeri SQL olarak kopyala": aktif hucre 'metin' / 12 / NULL gibi SQL degeri olarak panoya. }
+procedure TSorguSekme.miToplamClick(Sender: TObject);
+var
+  Satir, Dolu: Integer;
+  Toplam, Ortalama: string;
+begin
+  if FGrid.SecimToplami(FToplamAlan, Satir, Dolu, Toplam, Ortalama) then
+    MesajYaz(TF('MSG_SECIM_TOPLAM', [Satir, FToplamAlan, Dolu, Toplam, Ortalama]));
+end;
+
 procedure TSorguSekme.miSqlDegeriClick(Sender: TObject);
 begin
   if FGrid.HucreyiSqlKopyala then
@@ -732,7 +751,7 @@ begin
   begin
     Anahtar := TehlikeliSorguUyarisi(Komutlar[0]);
     if Anahtar <> '' then
-      Result := OnayIste(T(Anahtar));
+      Result := OnayIste(CanliUyarisi(BaglantiAd) + T(Anahtar));
     Exit;
   end;
   Liste := '';
@@ -745,7 +764,7 @@ begin
       Liste := Liste + TF('ONAY_COKLU_SATIR', [i + 1, Copy(Trim(Komutlar[i]), 1, 60), T('ETIKET_WHERE_YOK')]) + sLineBreak;
   end;
   if Liste <> '' then
-    Result := OnayIste(TF('ONAY_COKLU_KOMUT', [Length(Komutlar)]) + sLineBreak + sLineBreak + Liste +
+    Result := OnayIste(CanliUyarisi(BaglantiAd) + TF('ONAY_COKLU_KOMUT', [Length(Komutlar)]) + sLineBreak + sLineBreak + Liste +
       sLineBreak + T('ONAY_COKLU_SON'));
 end;
 
@@ -941,6 +960,7 @@ var
   Komutlar: TArray<string>;
   Bag: TAcikBaglanti;
   ParamOzet: string;
+  Baslangic: UInt64;
 begin
   Komutlar := KomutlaraBol(Metin);
   if Length(Komutlar) = 0 then
@@ -971,10 +991,12 @@ begin
     { Gecmis dosyasi yazilamazsa sorgu yine calisir. }
   end;
   SonucuBirak;
+  Baslangic := GetTickCount64;
   if (Length(Komutlar) = 1) and (KomutTuruBul(Komutlar[0]) = ktNormal) then
     TekKomutCalistir(Bag, Komutlar[0])
   else
     CokluKomutCalistir(Bag, Komutlar);
+  ArkaPlandaysaUyar(Baslangic);
   { Parametreli komutun calisan (degerli) hali sonuc mesajinin altinda gorunur (hata olunca da). }
   if ParamOzet <> '' then
     MesajYaz(memMesaj.Text + sLineBreak + ParamOzet);

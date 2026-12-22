@@ -40,6 +40,8 @@ type
     { Yalniz tetikleyici nesnesinde: pasif ise agacta soluk cizilir; DDL tetikleyicisinde script/duzenleme yok. }
     Pasif: Boolean;
     Duzenlenemez: Boolean;
+    { Yalniz baglanti dugumunde: canli veritabani (agacta kirmizi). }
+    Canli: Boolean;
     { Yalniz dal dugumunde: sunucudan okunan tum nesneler. Agac suzgeci bunlardan adi uyanlari gosterir
       (suzgec degisince sunucuya gidilmez). }
     Tumu: TArray<TDalNesnesi>;
@@ -255,6 +257,8 @@ type
     FKapatilacakSayfa: TTabSheet;
     { Son oturum sorusu yalniz ilk gosteriliste sorulur. }
     FOturumSoruldu: Boolean;
+    { Acik sekmeler dakikada bir oturum dosyasina yazilir (program cokse de yazilan sorgular kalsin). }
+    FOturumZamani: TTimer;
     procedure SeritKur;
     procedure FormGosterildi(Sender: TObject);
     procedure AcilistaSurumDenetle;
@@ -262,6 +266,7 @@ type
     procedure AcilistaOturumuSor;
     procedure OturumuGeriGetir(const Oturum: TOturum);
     procedure OturumuKaydet;
+    procedure OturumZamani(Sender: TObject);
     procedure YazilariYenile;
     procedure DilListesiniDoldur;
     procedure DurumuGuncelle;
@@ -277,6 +282,7 @@ type
     procedure DugumuTasi(Dugme, Ust: TTreeNode);
     function DugumAltindaMi(Dugme, Ata: TTreeNode): Boolean;
     function BaglantiDugmesiEkle(Ust: TTreeNode; const Ad: string): TTreeNode;
+    procedure CanliIsaretiniOku(Dugme: TTreeNode);
     function KlasorDugmesiBul(const Ad: string): TTreeNode;
     function BaglantiDugmesiBul(const Ad: string): TTreeNode;
     function BaglantiDugmesineCik(Dugme: TTreeNode): TTreeNode;
@@ -421,7 +427,20 @@ begin
     procedure
     begin
       AcilistaOturumuSor;
+      if csDestroying in ComponentState then
+        Exit;
+      { Zamanlayici soru cevaplandiktan sonra baslar: once kurulursa eski oturumun ustune yazardi. }
+      FOturumZamani := TTimer.Create(Self);
+      FOturumZamani.Interval := 60000;
+      FOturumZamani.OnTimer := OturumZamani;
     end);
+end;
+
+procedure TfrmAna.OturumZamani(Sender: TObject);
+begin
+  { Pencere acikken (soru, baglanti vb.) yarim durum yazilmasin. }
+  if Application.ModalLevel = 0 then
+    OturumuKaydet;
 end;
 
 { Program acilirken son oturum (acik baglantilar ve sekmeler) varsa sorar; evet denirse geri getirir.
@@ -913,7 +932,7 @@ var
   Ad: string;
   Bag: TAcikBaglanti;
   Tanim: TBaglantiTanimi;
-  Yol: string;
+  Yol, Canli: string;
 begin
   Dugme := SeciliBaglantiDugmesi;
   Bag := nil;
@@ -925,8 +944,14 @@ begin
   end;
   { Secili baglantinin yolu (sunucu ve dosya) durum cubugunda ad ile birlikte yazilir. }
   Yol := '';
+  Canli := '';
   if (Dugme <> nil) and KayitliBaglantiBul(Ad, Tanim) then
+  begin
     Yol := '  -  ' + BaglantiYolu(Tanim);
+    { En basa yazilir: uzun yolun sonunda kesilip gorunmez kalmasin. }
+    if Tanim.Canli then
+      Canli := T('DURUM_CANLI') + '  -  ';
+  end;
   if Dugme = nil then
   begin
     stbDurum.Panels[0].Text := T('DURUM_SECIM_YOK');
@@ -935,13 +960,13 @@ begin
   end
   else if Bag = nil then
   begin
-    stbDurum.Panels[0].Text := Ad + Yol;
+    stbDurum.Panels[0].Text := Canli + Ad + Yol;
     stbDurum.Panels[1].Text := '';
     stbDurum.Panels[2].Text := T('DURUM_BAGLI_DEGIL');
   end
   else
   begin
-    stbDurum.Panels[0].Text := TF('DURUM_BAGLI', [Ad]) + Yol;
+    stbDurum.Panels[0].Text := Canli + TF('DURUM_BAGLI', [Ad]) + Yol;
     stbDurum.Panels[1].Text := TF('DURUM_SURUM', [Bag.Surum]);
     if FbIslemAcikMi(Bag) then
       stbDurum.Panels[2].Text := T('DURUM_ISLEM_ACIK')
@@ -1096,6 +1121,14 @@ function TfrmAna.BaglantiDugmesiEkle(Ust: TTreeNode; const Ad: string): TTreeNod
 begin
   Result := tvNesneler.Items.AddChild(Ust, Ad);
   OgeBagla(Result, IKON_KES, atBaglanti, Ad, '', 0);
+  CanliIsaretiniOku(Result);
+end;
+
+procedure TfrmAna.CanliIsaretiniOku(Dugme: TTreeNode);
+var
+  Tanim: TBaglantiTanimi;
+begin
+  OgeAl(Dugme).Canli := KayitliBaglantiBul(OgeAl(Dugme).BaglantiAd, Tanim) and Tanim.Canli;
 end;
 
 { Klasor adlari butun agacta tektir; klasor kokte de bir klasorun icinde de olabilir. }
@@ -1540,6 +1573,8 @@ begin
   end;
   OgeAl(Dugme).BaglantiAd := YeniAd;
   Dugme.Text := YeniAd;
+  CanliIsaretiniOku(Dugme);
+  tvNesneler.Invalidate;
   if FbAcikBaglanti(YeniAd) <> nil then
   begin
     Dugme.ImageIndex := IKON_VERITABANI;
@@ -1906,7 +1941,11 @@ procedure TfrmAna.FormKapanirken(Sender: TObject; var CanClose: Boolean);
 begin
   CanClose := KaydedilmemisleriSor('');
   if CanClose then
+  begin
+    { Kapanirken zamanlayici, baglantilar kesildikten sonra bos oturum yazmasin. }
+    FreeAndNil(FOturumZamani);
     OturumuKaydet;
+  end;
 end;
 
 { Sorgu > SQL ac: secilen .sql dosyalari yeni sorgu sekmelerinde acilir. }
@@ -2458,7 +2497,7 @@ begin
     MesajYaz(TF('MSG_BOSALT_ZATEN_BOS', [Oge.Ad]));
     Exit;
   end;
-  if not OnayIste(Onay) then
+  if not OnayIste(CanliUyarisi(Oge.BaglantiAd) + Onay) then
   begin
     MesajYaz(T('MSG_BOSALT_VAZGECILDI'));
     Exit;
@@ -3512,6 +3551,8 @@ procedure TfrmAna.tvNesnelerCustomDrawItem(Sender: TCustomTreeView; Node: TTreeN
 begin
   if (OgeAl(Node) <> nil) and OgeAl(Node).Pasif and not (cdsSelected in State) then
     Sender.Canvas.Font.Color := clGrayText;
+  if (OgeAl(Node) <> nil) and OgeAl(Node).Canli and not (cdsSelected in State) then
+    Sender.Canvas.Font.Color := clRed;
 end;
 
 { Cift tik: kapali baglantiya baglanir, tabloyu acar. }

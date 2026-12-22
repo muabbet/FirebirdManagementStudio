@@ -13,10 +13,19 @@ object frmGecmis: TfrmGecmis
   Font.Name = 'Segoe UI'
   Font.Style = []
   Position = poOwnerFormCenter
+  object edtAra: TEdit
+    Left = 628
+    Top = 4
+    Width = 260
+    Height = 25
+    Anchors = [akTop, akRight]
+    TabOrder = 3
+    OnChange = edtAraChange
+  end
   object lblNot: TLabel
     Left = 12
     Top = 8
-    Width = 876
+    Width = 600
     Height = 17
     Anchors = [akLeft, akTop, akRight]
     AutoSize = False

@@ -16,6 +16,8 @@ type
     lblKonum: TLabel;
     btnSonraki: TButton;
     btnOnceki: TButton;
+    edtAra: TEdit;
+    chkBos: TCheckBox;
     lvAlanlar: TListView;
     spAyirici: TSplitter;
     memDeger: TMemo;
@@ -23,6 +25,7 @@ type
     btnKopyala: TButton;
     btnTumunuKopyala: TButton;
     btnKapat: TButton;
+    procedure edtAraChange(Sender: TObject);
     procedure btnOncekiClick(Sender: TObject);
     procedure btnSonrakiClick(Sender: TObject);
     procedure btnKopyalaClick(Sender: TObject);
@@ -69,6 +72,10 @@ begin
     Pencere.btnKopyala.Caption := T('KART_KOPYALA');
     Pencere.btnTumunuKopyala.Caption := T('KART_TUMUNU_KOPYALA');
     Pencere.btnKapat.Caption := T('BTN_KAPAT');
+    Pencere.edtAra.TextHint := T('KART_ARA');
+    Pencere.chkBos.Caption := T('KART_BOS_GIZLE');
+    Pencere.Canvas.Font.Assign(Pencere.Font);
+    Pencere.chkBos.Width := Pencere.Canvas.TextWidth(Pencere.chkBos.Caption) + 28;
     Pencere.lvAlanlar.Columns[0].Caption := T('KART_KOLON');
     Pencere.lvAlanlar.Columns[1].Caption := T('KART_DEGER');
     DugmeyiYaziyaUydur(Pencere, Pencere.btnOnceki);
@@ -99,11 +106,14 @@ var
   Satir: TKartSatiri;
   Oge: TListItem;
   Secili, i: Integer;
+  SeciliAd: string;
 begin
-  Secili := 0;
+  { Secili kolon adiyla hatirlanir: arama listeyi daraltinca sirasi degisir. }
+  SeciliAd := '';
   if lvAlanlar.Selected <> nil then
-    Secili := lvAlanlar.Selected.Index;
-  FSatirlar := KartSatirlari(FVeri);
+    SeciliAd := lvAlanlar.Selected.Caption;
+  Secili := 0;
+  FSatirlar := KartSuz(KartSatirlari(FVeri), Trim(edtAra.Text), chkBos.Checked);
   lvAlanlar.Items.BeginUpdate;
   try
     lvAlanlar.Items.Clear;
@@ -124,8 +134,9 @@ begin
   { Deger kolonu kalan genisligi kendisi doldurur (AutoSize, dfm'de). }
   if lvAlanlar.Items.Count > 0 then
   begin
-    if Secili >= lvAlanlar.Items.Count then
-      Secili := 0;
+    for i := 0 to High(FSatirlar) do
+      if FSatirlar[i].Ad = SeciliAd then
+        Secili := i;
     lvAlanlar.Items[Secili].Selected := True;
     lvAlanlar.Items[Secili].MakeVisible(False);
   end
@@ -134,6 +145,13 @@ begin
   lblKonum.Caption := TF('KART_KONUM', [FVeri.RecNo, FVeri.RecordCount]);
   btnOnceki.Enabled := FVeri.RecNo > 1;
   btnSonraki.Enabled := not FVeri.Eof;
+end;
+
+{ Kolon adi aramasi: yazdikca listede yalniz adinda yazi gecen kolonlar kalir. }
+procedure TfrmKayitKarti.edtAraChange(Sender: TObject);
+begin
+  memDeger.Clear;
+  Doldur;
 end;
 
 procedure TfrmKayitKarti.btnOncekiClick(Sender: TObject);
@@ -179,7 +197,8 @@ end;
 
 procedure TfrmKayitKarti.btnTumunuKopyalaClick(Sender: TObject);
 begin
-  Clipboard.AsText := KartMetni(FSatirlar, 'NULL', T('KART_IKILI'));
+  { Arama acik olsa da kaydin tum kolonlari kopyalanir. }
+  Clipboard.AsText := KartMetni(KartSatirlari(FVeri), 'NULL', T('KART_IKILI'));
 end;
 
 end.

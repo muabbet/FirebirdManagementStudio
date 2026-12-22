@@ -8,7 +8,7 @@ interface
 uses
   Winapi.Windows, System.SysUtils, System.Classes, System.IOUtils, System.Diagnostics, Vcl.Controls, Vcl.Forms,
   Vcl.StdCtrls, Vcl.ExtCtrls, Vcl.Dialogs,
-  uDil, uOnay, uBaglanti, uAktar;
+  uDil, uOnay, uBaglanti, uAktar, uUygulama;
 
 type
   TfrmCsvAktar = class(TForm)
@@ -16,6 +16,7 @@ type
     edtDosya: TEdit;
     btnSec: TButton;
     chkInsert: TCheckBox;
+    chkKlasor: TCheckBox;
     lblDurum: TLabel;
     pnlAlt: TPanel;
     btnKapat: TButton;
@@ -75,6 +76,7 @@ procedure TfrmCsvAktar.YazilariYaz(const Ad: string; Filtreli: Boolean);
 begin
   Caption := T('AKTAR_BASLIK');
   chkInsert.Caption := T('AKTAR_INSERT');
+  chkKlasor.Caption := T('AKTAR_KLASORDE');
   chkInsert.Visible := Assigned(FScriptAc);
   { Tablo sekmesinde filtre varsa yalniz filtreye uyan satirlar aktarilir; pencere basliginda yazar. }
   if Filtreli then
@@ -97,6 +99,7 @@ begin
   edtDosya.Enabled := not Calisiyor and not chkInsert.Checked;
   btnSec.Enabled := not Calisiyor and not chkInsert.Checked;
   chkInsert.Enabled := not Calisiyor;
+  chkKlasor.Enabled := not Calisiyor and not chkInsert.Checked;
   btnBaslat.Enabled := not Calisiyor;
   if Calisiyor then
     btnKapat.Caption := T('BTN_IPTAL')
@@ -137,6 +140,7 @@ procedure TfrmCsvAktar.chkInsertClick(Sender: TObject);
 begin
   edtDosya.Enabled := not chkInsert.Checked;
   btnSec.Enabled := not chkInsert.Checked;
+  chkKlasor.Enabled := not chkInsert.Checked;
 end;
 
 { INSERT komutlarini uretir ve ana pencerede yeni sorgu sekmesinde acar; hicbiri calistirilmaz. }
@@ -280,6 +284,8 @@ begin
       CalisiyorAyarla(False);
     end;
     SonucuYaz(Tamam, Dosya, SatirSayisi, Saat.ElapsedMilliseconds, Uyarilar);
+    if Tamam and chkKlasor.Checked then
+      KlasordeGoster(Dosya);
     ModalResult := mrOk;
   finally
     Kodlama.Free;

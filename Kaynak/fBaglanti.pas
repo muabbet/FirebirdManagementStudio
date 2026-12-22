@@ -32,6 +32,9 @@ type
     lblKarakter: TLabel;
     cmbKarakter: TComboBox;
     btnAlgila: TButton;
+    btnSina: TButton;
+    chkCanli: TCheckBox;
+    chkGoster: TCheckBox;
     chkSifreKaydet: TCheckBox;
     pnlHata: TPanel;
     lblHata: TLabel;
@@ -47,6 +50,9 @@ type
     procedure btnGozatClick(Sender: TObject);
     procedure btnAyrintiClick(Sender: TObject);
     procedure btnAlgilaClick(Sender: TObject);
+    procedure btnSinaClick(Sender: TObject);
+    procedure chkGosterClick(Sender: TObject);
+    procedure edtSifreChange(Sender: TObject);
     procedure btnSunucularClick(Sender: TObject);
     procedure btnKaydetClick(Sender: TObject);
     procedure btnOlusturClick(Sender: TObject);
@@ -56,6 +62,8 @@ type
     FEskiAd: string;
     FSonuc: TBaglantiSonucu;
     FKaydedilenAd: string;
+    { Sifre kayittan geldi: gosterilemez (bilgisayarin basina gecen kayitli sifreyi okuyamasin). }
+    FSifreKayittan: Boolean;
     procedure YazilariYenile;
     procedure DugmeyiYaziyaUydur(Dugme: TButton);
     procedure AlanlariBosalt;
@@ -139,6 +147,9 @@ begin
   chkSifreKaydet.Caption := T('CHK_SIFRE_KAYDET');
   btnAyrinti.Caption := T('AYRINTI');
   btnAlgila.Caption := T('BTN_KARAKTER_ALGILA');
+  btnSina.Caption := T('BTN_SINA');
+  chkCanli.Caption := T('CHK_CANLI');
+  chkGoster.Caption := T('CHK_SIFRE_GOSTER');
   btnSunucular.Caption := T('BTN_SUNUCULAR');
   btnBaglan.Caption := T('BTN_BAGLAN');
   btnKaydet.Caption := T('BTN_KAYDET');
@@ -148,6 +159,8 @@ begin
   DugmeyiYaziyaUydur(btnOlustur);
   DugmeyiYaziyaUydur(btnAyrinti);
   DugmeyiYaziyaUydur(btnAlgila);
+  DugmeyiYaziyaUydur(btnSina);
+  btnSina.Left := btnAlgila.Left + btnAlgila.Width + 8;
   DugmeyiYaziyaUydur(btnSunucular);
   DugmeyiYaziyaUydur(btnBaglan);
   DugmeyiYaziyaUydur(btnKaydet);
@@ -169,9 +182,12 @@ begin
   edtPort.Text := IntToStr(VARSAYILAN_PORT);
   edtYol.Text := '';
   edtKullanici.Text := VARSAYILAN_KULLANICI;
+  FSifreKayittan := False;
   edtSifre.Text := '';
+  chkGoster.Checked := False;
   cmbKarakter.Text := VARSAYILAN_KARAKTER_SETI;
   chkSifreKaydet.Checked := False;
+  chkCanli.Checked := False;
   HatayiGizle;
 end;
 
@@ -219,8 +235,12 @@ begin
   edtYol.Text := Tanim.VeritabaniYolu;
   edtKullanici.Text := Tanim.Kullanici;
   edtSifre.Text := Tanim.Sifre;
+  FSifreKayittan := Tanim.Sifre <> '';
+  chkGoster.Checked := False;
+  chkGoster.Enabled := not FSifreKayittan;
   cmbKarakter.Text := Tanim.KarakterSeti;
   chkSifreKaydet.Checked := Tanim.SifreyiKaydet;
+  chkCanli.Checked := Tanim.Canli;
   HatayiGizle;
 end;
 
@@ -248,6 +268,7 @@ begin
   Tanim.Sifre := edtSifre.Text;
   Tanim.KarakterSeti := Trim(cmbKarakter.Text);
   Tanim.SifreyiKaydet := chkSifreKaydet.Checked;
+  Tanim.Canli := chkCanli.Checked;
   Tanim.Ad := Trim(edtAd.Text);
   if Tanim.Ad = '' then
     Tanim.Ad := Tanim.Sunucu + ' - ' + ExtractFileName(StringReplace(Tanim.VeritabaniYolu, '/', '\', [rfReplaceAll]));
@@ -284,6 +305,22 @@ procedure TfrmBaglanti.HatayiGizle;
 begin
   pnlHata.Visible := False;
   memAyrinti.Visible := False;
+end;
+
+procedure TfrmBaglanti.chkGosterClick(Sender: TObject);
+begin
+  if chkGoster.Checked and not FSifreKayittan then
+    edtSifre.PasswordChar := #0
+  else
+    edtSifre.PasswordChar := '*';
+end;
+
+{ Kayittan gelen sifre tamamen silinince yeni yazilan sifre gosterilebilir. }
+procedure TfrmBaglanti.edtSifreChange(Sender: TObject);
+begin
+  if edtSifre.Text = '' then
+    FSifreKayittan := False;
+  chkGoster.Enabled := not FSifreKayittan;
 end;
 
 procedure TfrmBaglanti.btnGozatClick(Sender: TObject);
@@ -335,6 +372,38 @@ begin
     cmbKarakter.Enabled := False;
     UyariGoster(TF('MSG_KARAKTER_ALGILANDI', [Bulunan]));
   end;
+end;
+
+{ "Sina": girilen bilgilerle gecici baglanir, sunucu surumunu gosterir ve kapatir. Hicbir sey kaydedilmez. }
+procedure TfrmBaglanti.btnSinaClick(Sender: TObject);
+var
+  Tanim: TBaglantiTanimi;
+  Bag: TAcikBaglanti;
+  Sonuc: string;
+begin
+  if not AlanlardanOku(Tanim, False) then
+    Exit;
+  HatayiGizle;
+  Screen.Cursor := crHourGlass;
+  try
+    try
+      Bag := FbGeciciBaglan(Tanim);
+      try
+        Sonuc := TF('MSG_SINA_TAMAM', [Bag.Surum, Bag.Tanim.KarakterSeti]);
+      finally
+        Bag.Free;
+      end;
+    except
+      on E: Exception do
+      begin
+        HataGoster(HataMetniniCevir(E), E.Message);
+        Exit;
+      end;
+    end;
+  finally
+    Screen.Cursor := crDefault;
+  end;
+  BilgiGoster(T('BTN_SINA'), Sonuc);
 end;
 
 procedure TfrmBaglanti.btnKaydetClick(Sender: TObject);

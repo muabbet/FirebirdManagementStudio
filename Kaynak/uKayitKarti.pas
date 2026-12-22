@@ -24,13 +24,15 @@ const
 function KartSatirlari(Veri: TDataSet): TArray<TKartSatiri>;
 { Listede gosterilecek tek satirlik yazi: satir sonlari bosluk olur, uzunsa kisaltilir ("..." eklenir). }
 function TekSatir(const Metin: string): string;
+{ Kolon adinda Yazi gecen satirlar (buyuk kucuk harf fark etmez; Yazi bos ise hepsi). BosGizle: NULL olanlar atlanir. }
+function KartSuz(const Satirlar: TArray<TKartSatiri>; const Yazi: string; BosGizle: Boolean = False): TArray<TKartSatiri>;
 { "Tumunu kopyala": her alan bir satir, "AD<sekme>deger" (NULL yazisi verilir). Satir sonlari deger icinde kalir. }
 function KartMetni(const Satirlar: TArray<TKartSatiri>; const NullYazisi, IkiliYazisi: string): string;
 
 implementation
 
 uses
-  System.SysUtils, uAktar;
+  System.SysUtils, System.StrUtils, uAktar;
 
 function KartSatirlari(Veri: TDataSet): TArray<TKartSatiri>;
 var
@@ -59,6 +61,16 @@ begin
     end;
     Result := Result + [Satir];
   end;
+end;
+
+function KartSuz(const Satirlar: TArray<TKartSatiri>; const Yazi: string; BosGizle: Boolean): TArray<TKartSatiri>;
+var
+  Satir: TKartSatiri;
+begin
+  Result := nil;
+  for Satir in Satirlar do
+    if ((Yazi = '') or ContainsText(Satir.Ad, Yazi)) and not (BosGizle and Satir.Bos) then
+      Result := Result + [Satir];
 end;
 
 function TekSatir(const Metin: string): string;

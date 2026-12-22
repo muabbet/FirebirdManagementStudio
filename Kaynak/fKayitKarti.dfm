@@ -41,6 +41,34 @@ object frmKayitKarti: TfrmKayitKarti
       Align = alLeft
       Layout = tlCenter
     end
+    object edtAra: TEdit
+      AlignWithMargins = True
+      Left = 32
+      Top = 11
+      Width = 440
+      Height = 25
+      Margins.Left = 16
+      Margins.Top = 11
+      Margins.Right = 12
+      Margins.Bottom = 12
+      Align = alClient
+      TabOrder = 2
+      OnChange = edtAraChange
+    end
+    object chkBos: TCheckBox
+      AlignWithMargins = True
+      Left = 360
+      Top = 8
+      Width = 110
+      Height = 30
+      Margins.Left = 0
+      Margins.Top = 8
+      Margins.Right = 8
+      Margins.Bottom = 10
+      Align = alRight
+      TabOrder = 3
+      OnClick = edtAraChange
+    end
     object btnSonraki: TButton
       AlignWithMargins = True
       Left = 568

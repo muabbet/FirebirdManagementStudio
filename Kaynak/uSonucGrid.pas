@@ -69,6 +69,9 @@ type
     { Sag tik "Degeri SQL olarak kopyala": aktif hucrenin degeri SQL degeri olarak panoya ('metin', 12, NULL, 'tarih');
       ikili BLOB'da NULL yazilir. Kopyalandiysa True doner. }
     function HucreyiSqlKopyala: Boolean;
+    { Sag tik "Secili satirlarin toplami": Ctrl+tikla secilen satirlarda sayi kolonunun dolu adedi, toplami ve ortalamasi.
+      Yalniz ekrandaki veriden hesaplanir. False: secim yok ya da kolon bulunamadi. }
+    function SecimToplami(const AlanAdi: string; out Satir, Dolu: Integer; out Toplam, Ortalama: string): Boolean;
     { Sag tik "JSON olarak kopyala": YUKLENMIS satirlarin hepsi JSON dizisi (her satir bir nesne) olarak panoya.
       Sayilar sayi, tarihler ISO yazi, NULL null, ikili BLOB null. Sunucudan yeni satir cekilmez. Satir sayisi doner. }
     function TumunuJsonKopyala: Integer;
@@ -93,7 +96,7 @@ const
 implementation
 
 uses
-  uAktar, uSorgu;
+  uAktar, uSorgu, Data.FmtBcd;
 
 type
   { DefaultRowHeight korumalidir; satir yuksekligini ayarlamak icin tek amacli erisim. }
@@ -590,6 +593,65 @@ begin
     FGrid.DataSource.DataSet.Active and not FGrid.DataSource.DataSet.IsEmpty;
   if Result then
     Clipboard.AsText := AlanSqlDegeri(FGrid.SelectedField);
+end;
+
+function TSonucGrid.SecimToplami(const AlanAdi: string; out Satir, Dolu: Integer; out Toplam, Ortalama: string): Boolean;
+var
+  Veri: TDataSet;
+  Alan: TField;
+  Yer: TBookmark;
+  Bcd: TBcd;
+  Kesirli: Double;
+  KayanNokta: Boolean;
+  i: Integer;
+begin
+  Result := False;
+  Satir := 0;
+  Dolu := 0;
+  Toplam := '';
+  Ortalama := '';
+  if (FGrid.DataSource = nil) or (FGrid.DataSource.DataSet = nil) or
+    not FGrid.DataSource.DataSet.Active or (FGrid.SelectedRows.Count = 0) then
+    Exit;
+  Veri := FGrid.DataSource.DataSet;
+  Alan := Veri.FindField(AlanAdi);
+  if Alan = nil then
+    Exit;
+  { Ondalik (NUMERIC/DECIMAL) ve tam sayilar BCD ile toplanir: kurus kaybolmasin. }
+  KayanNokta := Alan.DataType in [ftFloat, ftSingle, ftExtended];
+  Bcd := IntegerToBcd(0);
+  Kesirli := 0;
+  Veri.DisableControls;
+  Yer := Veri.GetBookmark;
+  try
+    for i := 0 to FGrid.SelectedRows.Count - 1 do
+    begin
+      Veri.GotoBookmark(FGrid.SelectedRows[i]);
+      Inc(Satir);
+      if Alan.IsNull then
+        Continue;
+      Inc(Dolu);
+      if KayanNokta then
+        Kesirli := Kesirli + Alan.AsFloat
+      else
+        BcdAdd(Bcd, Alan.AsBCD, Bcd);
+    end;
+    Veri.GotoBookmark(Yer);
+  finally
+    Veri.FreeBookmark(Yer);
+    Veri.EnableControls;
+  end;
+  if not KayanNokta then
+    Kesirli := BcdToDouble(Bcd);
+  if KayanNokta then
+    Toplam := FormatFloat('0.######', Kesirli)
+  else
+    Toplam := BcdToStr(Bcd);
+  if Dolu > 0 then
+    Ortalama := FormatFloat('0.######', Kesirli / Dolu)
+  else
+    Ortalama := '-';
+  Result := True;
 end;
 
 function TSonucGrid.KolonAdlariniKopyala(const Tablo: string): Integer;

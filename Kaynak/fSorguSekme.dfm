@@ -145,5 +145,8 @@ object SorguSekme: TSorguSekme
     object miSqlDegeri: TMenuItem
       OnClick = miSqlDegeriClick
     end
+    object miToplam: TMenuItem
+      OnClick = miToplamClick
+    end
   end
 end

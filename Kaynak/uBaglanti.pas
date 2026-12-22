@@ -33,6 +33,8 @@ type
     KarakterSeti: string;
     SifreyiKaydet: Boolean;
     Klasor: string;
+    { Canli (gercek) veritabani: agacta kirmizi gorunur, tehlikeli islem onaylarinda uyari satiri cikar. }
+    Canli: Boolean;
   end;
 
   { Kayit kurali ihlali (ayni ad, bos ad vb.): mesaj kullaniciya oldugu gibi gosterilir. }
@@ -102,6 +104,8 @@ function FbAcikBaglanti(const Ad: string): TAcikBaglanti;
 { Simdi acik olan baglantilarin adlari (acilis sirasiyla). }
 function FbAcikBaglantiAdlari: TArray<string>;
 function FbIslemAcikMi(Bag: TAcikBaglanti): Boolean;
+{ Acik baglanti canli isaretliyse onay penceresinin basina eklenecek uyari (bos satirla), degilse ''. }
+function CanliUyarisi(const BaglantiAd: string): string;
 { Sunucu bos, localhost ve 127.0.0.1 ayni yerel makine sayilir. }
 function YerelSunucuMu(const Sunucu: string): Boolean;
 { Aga gidecek sunucu adi: "localhost" 127.0.0.1 olur. Windows "localhost"u once IPv6 (::1) ile dener; 2.5, 3.0 ve 4.0
@@ -346,6 +350,7 @@ begin
       if not Oge.TryGetValue<string>('KarakterSeti', Tanim.KarakterSeti) then
         Tanim.KarakterSeti := VARSAYILAN_KARAKTER_SETI;
       Oge.TryGetValue<string>('Klasor', Tanim.Klasor);
+      Oge.TryGetValue<Boolean>('Canli', Tanim.Canli);
       SifreliMetin := '';
       Oge.TryGetValue<string>('SifreDpapi', SifreliMetin);
       Tanim.Sifre := SifreCoz(SifreliMetin);
@@ -416,6 +421,7 @@ begin
       Oge.AddPair('Kullanici', Tanim.Kullanici);
       Oge.AddPair('KarakterSeti', Tanim.KarakterSeti);
       Oge.AddPair('Klasor', Tanim.Klasor);
+      Oge.AddPair('Canli', TJSONBool.Create(Tanim.Canli));
       if Tanim.SifreyiKaydet then
         Oge.AddPair('SifreDpapi', SifreSifrele(Tanim.Sifre))
       else
@@ -827,6 +833,16 @@ begin
     raise;
   end;
   Result := Bag;
+end;
+
+function CanliUyarisi(const BaglantiAd: string): string;
+var
+  Bag: TAcikBaglanti;
+begin
+  Result := '';
+  Bag := FbAcikBaglanti(BaglantiAd);
+  if (Bag <> nil) and Bag.Tanim.Canli then
+    Result := T('ONAY_CANLI') + sLineBreak + sLineBreak;
 end;
 
 function SunucuAdresi(const Sunucu: string): string;

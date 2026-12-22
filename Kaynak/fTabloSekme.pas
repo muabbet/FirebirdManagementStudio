@@ -75,6 +75,7 @@ type
     miKolonAdlari: TMenuItem;
     miKolonlarlaSelect: TMenuItem;
     miSqlDegeri: TMenuItem;
+    miToplam: TMenuItem;
     miJson: TMenuItem;
     miCogalt: TMenuItem;
     dsKolonlar: TDataSource;
@@ -117,6 +118,7 @@ type
     procedure miKolonAdlariClick(Sender: TObject);
     procedure miKolonlarlaSelectClick(Sender: TObject);
     procedure miSqlDegeriClick(Sender: TObject);
+    procedure miToplamClick(Sender: TObject);
     procedure miJsonClick(Sender: TObject);
     procedure miCogaltClick(Sender: TObject);
   private
@@ -479,6 +481,8 @@ begin
   miKolonAdlari.Caption := T('MENU_KOLON_ADLARI');
   miKolonlarlaSelect.Caption := T('MENU_KOLONLARLA_SELECT');
   miSqlDegeri.Caption := T('MENU_SQL_DEGERI');
+  miToplam.Caption := T('MENU_SECIM_TOPLAM');
+  miToplam.Visible := (FHucreAlan <> '') and (gridVeri.SelectedRows.Count > 1) and SayisalAlanMi(dsVeri.DataSet.FindField(FHucreAlan));
   miJson.Caption := T('MENU_JSON_KOPYALA');
   { Kaydi cogalt: yalniz duzenleme kipinde, tiklanan satirin ustunde. }
   miCogalt.Caption := T('MENU_KAYIT_COGALT');
@@ -511,6 +515,16 @@ end;
 procedure TTabloSekme.miKolonAdlariClick(Sender: TObject);
 begin
   Yaz(TF('MSG_KOLON_ADLARI_KOPYALANDI', [FVeriGrid.KolonAdlariniKopyala]));
+end;
+
+{ Sag tik "Secili satirlarin toplami". }
+procedure TTabloSekme.miToplamClick(Sender: TObject);
+var
+  Satir, Dolu: Integer;
+  Toplam, Ortalama: string;
+begin
+  if FVeriGrid.SecimToplami(FHucreAlan, Satir, Dolu, Toplam, Ortalama) then
+    Yaz(TF('MSG_SECIM_TOPLAM', [Satir, FHucreAlan, Dolu, Toplam, Ortalama]));
 end;
 
 procedure TTabloSekme.miSqlDegeriClick(Sender: TObject);
@@ -937,7 +951,7 @@ begin
   Uyari := '';
   if FDuzelt.SilinecekSayisi > 0 then
     Uyari := TF('ONAY_DUZ_SILINECEK', [FDuzelt.SilinecekSayisi]) + sLineBreak + sLineBreak;
-  if not OnayIste(Uyari + TF('ONAY_DUZ_KAYDET', [TabloAdi, Length(Komutlar)]) + sLineBreak + sLineBreak + KomutOzeti(Komutlar)) then
+  if not OnayIste(CanliUyarisi(BaglantiAd) + Uyari + TF('ONAY_DUZ_KAYDET', [TabloAdi, Length(Komutlar)]) + sLineBreak + sLineBreak + KomutOzeti(Komutlar)) then
   begin
     Yaz(T('MSG_DUZ_VAZGECILDI'));
     Exit;
