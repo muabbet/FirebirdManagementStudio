@@ -1116,6 +1116,9 @@ end;
 
 function HataMetniniCevir(Hata: Exception): string;
 begin
+  { Kullanici "Sorguyu durdur" dedi (Firebird: operation was cancelled). }
+  if Iceriyor(Hata.Message, 'operation was cancel') then
+    Exit(T('ERR_SORGU_DURDURULDU'));
   if Iceriyor(Hata.Message, '" is in use') then
     Exit(T('ERR_NESNE_KULLANIMDA'));
   { Veritabani olusturma (olcum 5.0.4): dosya var da, klasor yok da ayni ilk cumleyle gelir; ikisini ayiran yazi isletim

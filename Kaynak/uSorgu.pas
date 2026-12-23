@@ -127,6 +127,11 @@ function SorguDagilimSql(const Sql, Alan, Filtre: string): string;
 { Ozetin kullaniciya gosterilen tek satiri; Ad kolonun gorunen adidir. }
 function OzetMetni(const Ad: string; Kapsam: TOzetKapsami; const Ozet: TKolonOzeti; Filtreli: Boolean): string;
 
+var
+  { Uzun surebilecek komutu calistiran yordam (Durdur dugmeli bekleme, bkz. fBekle); arayuz atar. Atanmamissa
+    (testler) komut dogrudan calisir. }
+  SorguBekleyici: procedure(const Isi, Durdur: TProc);
+
 { Yazilan komutu calistirir. Hata olursa istisna firlar, cagiran HataMetniniCevir ile gosterir.
   Islem verilmezse komut kendi isleminde calisir ve hemen onaylanir (otomatik). Islem verilirse (sorgu sekmesinin
   elle acilan islemi) komut onun icinde calisir, onaylanmaz; Commit ya da Rollback'i sekme yapar. }
@@ -480,6 +485,7 @@ end;
 function SorguCalistir(Bag: TAcikBaglanti; const Sql: string; Islem: TFDTransaction = nil): TSorguSonucu;
 var
   Saat: TStopwatch;
+  Sorgu: TFDQuery;
 begin
   Result := TSorguSonucu.Create;
   try
@@ -504,7 +510,21 @@ begin
     Result.Sorgu.FetchOptions.RowsetSize := SATIR_PARCASI;
     Result.Sorgu.SQL.Text := SonNoktaliVirgulleriAt(Sql);
     Saat := TStopwatch.StartNew;
-    Result.Sorgu.OpenOrExecute;
+    Sorgu := Result.Sorgu;
+    if Assigned(SorguBekleyici) then
+      SorguBekleyici(
+        procedure
+        begin
+          Sorgu.OpenOrExecute;
+        end,
+        procedure
+        begin
+          { TFDQuery.AbortJob degistiren komutlarda istegi sunucuya gondermedi (olculdu); iptal dogrudan
+            baglantiya gonderilir (fb_cancel_operation). }
+          TIBDatabase(Bag.Baglanti.CliObj).Cancel;
+        end)
+    else
+      Sorgu.OpenOrExecute;
     Result.Sure := Saat.ElapsedMilliseconds;
     Result.SatirVar := Result.Sorgu.Active;
     if Result.SatirVar then

@@ -16,7 +16,7 @@ uses
   Vcl.ImageCollection, Vcl.Clipbrd,
   uDil, uIkon, uSerit, uOnay, uBaglanti, uMetadata, uSorgu, uDDL, fBaglanti, fMetinSor, fMetadataCikar, fYedek,
   fTabloSekme, fSorguSekme, fKullanicilar, fProsedurSekme, fGeneratorDeger, uProsedur, uNesneYonet, uYetki, fYetkiler, fCokluSorgu, fTopluGuncelle, fTabloListe, fSemaFark, fHakkinda, uYonetici, uYedekPlan, fYedekPlan, fVeritabaniOzellik, fBoyut, fTabloKopya, fAktifBaglanti, fTabloTasarim, fBakim, uKlonla, uYedek, fIlerleme, fIndeksOner, uAra, fAra, uSqlDosya, uDokuman, fVeriFark, uGuncelleme, uUygulama,
-  uTetikleyiciDurum, uAciklama, uOturum, uKapatilan, uEditor, fBulDegistir, fKisayollar;
+  uTetikleyiciDurum, uAciklama, uOturum, uKapatilan, uEditor, fBulDegistir, fKisayollar, fBekle;
 
 type
   TAgacTuru = (atKlasor, atBaglanti, atDal, atNesne);
@@ -400,6 +400,7 @@ begin
   FOgeler := TObjectList<TAgacOgesi>.Create(True);
   { Editorde Ctrl+F / Ctrl+H bu pencereyi acar (editor formu bilmez). }
   uEditor.BulDegistirGoster := fBulDegistir.BulDegistirGoster;
+  uSorgu.SorguBekleyici := fBekle.BekleyerekCalistir;
   FAyrintiAcik := True;
   OnCloseQuery := FormKapanirken;
   DilYukle(SonKullanilanDil);
