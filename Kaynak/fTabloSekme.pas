@@ -208,6 +208,7 @@ begin
   TabloAdi := Tablo;
   FFiltre := Filtre;
   FVeriGrid := TSonucGrid.Create(gridVeri);
+  FVeriGrid.MenuEkle(pmVeri);
   FVeriGrid.OnSunucuSirala := VeriyiSirala;
   FSatir := TFiltreSatiri.Create(gridVeri, FiltreSatiriDegisti);
   FSatir.OnOneri := FiltreOnerisiIste;
@@ -411,6 +412,7 @@ var
   Alan: TField;
   Bos: Boolean;
 begin
+  FVeriGrid.MenuHazirla;
   FHucreAlan := '';
   FBagliKayit := Default(TIliskiliKayit);
   Alan := nil;

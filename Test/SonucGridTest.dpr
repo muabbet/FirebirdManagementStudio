@@ -278,6 +278,43 @@ begin
   end;
 end;
 
+procedure MarkdownDene;
+var
+  Form: TForm;
+  Grid: TDBGrid;
+  Kaynak: TDataSource;
+  Veri: TFDMemTable;
+  Sonuc: TSonucGrid;
+begin
+  Form := TForm.CreateNew(nil);
+  try
+    Veri := TFDMemTable.Create(Form);
+    Veri.FieldDefs.Add('ID', ftInteger);
+    Veri.FieldDefs.Add('AD', ftString, 20);
+    Veri.CreateDataSet;
+    Veri.AppendRecord([1, 'a|b']);
+    Veri.AppendRecord([2, Null]);
+    Veri.First;
+    Kaynak := TDataSource.Create(Form);
+    Kaynak.DataSet := Veri;
+    Grid := TDBGrid.Create(Form);
+    Grid.Parent := Form;
+    Grid.DataSource := Kaynak;
+    Sonuc := TSonucGrid.Create(Grid);
+    Sonuc.YeniSonuc;
+    Kontrol('Markdown satir sayisi', Sonuc.MarkdownKopyala = 2);
+    Kontrol('Markdown metni', Pano = '| ID | AD |'#13#10'| --- | --- |'#13#10'| 1 | a\|b |'#13#10'| 2 |  |'#13#10);
+    Kontrol('Kolona git', Sonuc.KolonaGit('ad') and (Grid.SelectedIndex = 1));
+    Kontrol('Kolona git: yok', not Sonuc.KolonaGit('zzz'));
+    Sonuc.KaydaGit(2);
+    Kontrol('Kayda git', Veri.FieldByName('ID').AsInteger = 2);
+    Sonuc.KaydaGit(99);
+    Kontrol('Kayda git: sondan buyuk', Veri.FieldByName('ID').AsInteger = 2);
+  finally
+    Form.Free;
+  end;
+end;
+
 var
   CiktiYolu: string;
 begin
@@ -285,6 +322,7 @@ begin
   Hatalar := 0;
   try
     Dene;
+    MarkdownDene;
   except
     on E: Exception do
     begin

@@ -170,6 +170,7 @@ begin
   BaglantiAd := Baglanti;
   FEditor := TSqlEditor.Create(pnlEditor);
   FGrid := TSonucGrid.Create(gridSonuc);
+  FGrid.MenuEkle(pmSonuc);
   FSatir := TFiltreSatiri.Create(gridSonuc, FiltreSatiriDegisti);
   FSatir.OnOneri := FiltreOnerisiIste;
   FEditor.KolonGetirici := KolonlariGetir;
@@ -521,6 +522,7 @@ begin
   FMenuAlan := '';
   FOzetAlan := '';
   FToplamAlan := '';
+  FGrid.MenuHazirla;
   Veri := dsSonuc.DataSet;
   SonucVar := (Veri <> nil) and Veri.Active and not Veri.IsEmpty;
   Nokta := gridSonuc.ScreenToClient(Mouse.CursorPos);

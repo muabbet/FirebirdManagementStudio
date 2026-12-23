@@ -19,7 +19,7 @@ interface
 uses
   System.SysUtils, System.Classes, System.Types, System.Math, System.Variants, System.Generics.Collections, Data.DB,
   Winapi.Windows, Vcl.Graphics, Vcl.Controls, Vcl.Forms, Vcl.Grids, Vcl.DBGrids,
-  Vcl.Clipbrd,
+  Vcl.Clipbrd, Vcl.Menus, Vcl.Dialogs, System.StrUtils,
   FireDAC.Stan.Option, FireDAC.Comp.DataSet,
   uDil, fMetinGoster;
 
@@ -34,6 +34,10 @@ type
     FSiraAlan: string;
     FAzalan: Boolean;
     FDuzenleme: Boolean;
+    FMiMarkdown, FMiKolonaGit, FMiKaydaGit: TMenuItem;
+    procedure MarkdownTik(Sender: TObject);
+    procedure KolonaGitTik(Sender: TObject);
+    procedure KaydaGitTik(Sender: TObject);
     procedure BaslikTik(Column: TColumn);
     procedure HucreCiz(Sender: TObject; const Rect: TRect; DataCol: Integer;
       Column: TColumn; State: TGridDrawState);
@@ -46,6 +50,16 @@ type
       siralayip YeniSonuc(Alan, Azalan) ile geri verir. Bos ise yuklenen satirlar grid icinde siralanir. }
     OnSunucuSirala: TSunucuSirala;
     constructor Create(Grid: TDBGrid); reintroduce;
+    { Sag tik menusune "Markdown olarak kopyala", "Kolona git" ve "Kayda git" ekler (bir kez). }
+    procedure MenuEkle(Menu: TPopupMenu);
+    { Menu acilirken: yazilar secili dilde, veri yoksa pasif. }
+    procedure MenuHazirla;
+    { Secili satirlar (secim yoksa yuklenmis hepsi) Markdown tablosu olarak panoya; satir sayisi doner. }
+    function MarkdownKopyala: Integer;
+    { Adinda Yazi gecen sonraki kolona gecer (sonda basa doner). Bulunamazsa False. }
+    function KolonaGit(const Yazi: string): Boolean;
+    { No. siradaki kayda gider (1'den baslar; son kayittan buyukse sona). }
+    procedure KaydaGit(No: Integer);
     { SiraAlan: sonuc zaten o kolona gore sirali geldiyse basliga ok koymak icin. }
     procedure YeniSonuc(const SiraAlan: string = ''; Azalan: Boolean = False);
     { Kayit duzeltme kipi (Asama 4d, bkz. uKayitDuzelt): hucre yazilabilir, degisen hucreler sari. }
@@ -553,6 +567,193 @@ begin
   end;
   if Result > 0 then
     Clipboard.AsText := Metin;
+end;
+
+{ ---------- Sag tik: Markdown, kolona git, kayda git ---------- }
+
+procedure TSonucGrid.MenuEkle(Menu: TPopupMenu);
+
+  function Ekle(Tik: TNotifyEvent): TMenuItem;
+  begin
+    Result := TMenuItem.Create(Menu);
+    Result.OnClick := Tik;
+    Menu.Items.Add(Result);
+  end;
+
+begin
+  FMiMarkdown := Ekle(MarkdownTik);
+  FMiKolonaGit := Ekle(KolonaGitTik);
+  FMiKaydaGit := Ekle(KaydaGitTik);
+end;
+
+procedure TSonucGrid.MenuHazirla;
+var
+  Var_: Boolean;
+begin
+  if FMiMarkdown = nil then
+    Exit;
+  Var_ := (FGrid.DataSource <> nil) and (FGrid.DataSource.DataSet <> nil) and FGrid.DataSource.DataSet.Active and
+    not FGrid.DataSource.DataSet.IsEmpty;
+  FMiMarkdown.Caption := T('MENU_MARKDOWN');
+  FMiKolonaGit.Caption := T('MENU_KOLONA_GIT');
+  FMiKaydaGit.Caption := T('MENU_KAYDA_GIT');
+  FMiMarkdown.Enabled := Var_;
+  FMiKolonaGit.Enabled := Var_;
+  FMiKaydaGit.Enabled := Var_;
+end;
+
+{ Markdown hucresi: satir sonlari bosluk, | kacisli. }
+function MarkdownHucre(const Metin: string): string;
+begin
+  Result := StringReplace(Metin, #13#10, ' ', [rfReplaceAll]);
+  Result := StringReplace(Result, #10, ' ', [rfReplaceAll]);
+  Result := StringReplace(Result, #13, ' ', [rfReplaceAll]);
+  Result := StringReplace(Result, #9, ' ', [rfReplaceAll]);
+  Result := StringReplace(Result, '|', '\|', [rfReplaceAll]);
+end;
+
+function TSonucGrid.MarkdownKopyala: Integer;
+var
+  Veri: TDataSet;
+  Yer: TBookmark;
+  Metin: TStringBuilder;
+  EskiKip: TFDFetchMode;
+  j, i: Integer;
+
+  procedure SatirEkle;
+  var
+    k: Integer;
+    Alan: TField;
+    Deger: string;
+  begin
+    Metin.Append('|');
+    for k := 0 to FGrid.Columns.Count - 1 do
+    begin
+      Alan := FGrid.Columns[k].Field;
+      Deger := '';
+      if (Alan <> nil) and not Alan.IsNull then
+        if Alan.IsBlob and not MemoMu(Alan) then
+          Deger := HucreMetni(Alan)
+        else
+          Deger := Alan.AsString;
+      Metin.Append(' ').Append(MarkdownHucre(Deger)).Append(' |');
+    end;
+    Metin.Append(#13#10);
+    Inc(Result);
+  end;
+
+begin
+  Result := 0;
+  if (FGrid.DataSource = nil) or (FGrid.DataSource.DataSet = nil) or not FGrid.DataSource.DataSet.Active then
+    Exit;
+  Veri := FGrid.DataSource.DataSet;
+  Metin := TStringBuilder.Create;
+  try
+    Metin.Append('|');
+    for j := 0 to FGrid.Columns.Count - 1 do
+      Metin.Append(' ').Append(MarkdownHucre(FGrid.Columns[j].FieldName)).Append(' |');
+    Metin.Append(#13#10).Append('|');
+    for j := 0 to FGrid.Columns.Count - 1 do
+      Metin.Append(' --- |');
+    Metin.Append(#13#10);
+    { Yalniz yuklenmis satirlar: dolasirken sunucudan yeni satir cekilmesin. }
+    EskiKip := fmAll;
+    if Veri is TFDDataSet then
+    begin
+      EskiKip := TVeriErisim(Veri).FetchOptions.Mode;
+      TVeriErisim(Veri).FetchOptions.Mode := fmManual;
+    end;
+    Veri.DisableControls;
+    Yer := Veri.GetBookmark;
+    try
+      if FGrid.SelectedRows.Count > 0 then
+        for i := 0 to FGrid.SelectedRows.Count - 1 do
+        begin
+          Veri.Bookmark := FGrid.SelectedRows[i];
+          SatirEkle;
+        end
+      else
+      begin
+        Veri.First;
+        while not Veri.Eof do
+        begin
+          SatirEkle;
+          Veri.Next;
+        end;
+      end;
+      Veri.GotoBookmark(Yer);
+    finally
+      Veri.FreeBookmark(Yer);
+      Veri.EnableControls;
+      if Veri is TFDDataSet then
+        TVeriErisim(Veri).FetchOptions.Mode := EskiKip;
+    end;
+    if Result > 0 then
+      Clipboard.AsText := Metin.ToString;
+  finally
+    Metin.Free;
+  end;
+end;
+
+function TSonucGrid.KolonaGit(const Yazi: string): Boolean;
+var
+  i, Sira: Integer;
+begin
+  Result := False;
+  if (Trim(Yazi) = '') or (FGrid.Columns.Count = 0) then
+    Exit;
+  for i := 1 to FGrid.Columns.Count do
+  begin
+    Sira := (FGrid.SelectedIndex + i) mod FGrid.Columns.Count;
+    if ContainsText(FGrid.Columns[Sira].FieldName, Trim(Yazi)) then
+    begin
+      FGrid.SelectedIndex := Sira;
+      Exit(True);
+    end;
+  end;
+end;
+
+procedure TSonucGrid.KaydaGit(No: Integer);
+var
+  Veri: TDataSet;
+begin
+  if (FGrid.DataSource = nil) or (FGrid.DataSource.DataSet = nil) or not FGrid.DataSource.DataSet.Active then
+    Exit;
+  Veri := FGrid.DataSource.DataSet;
+  if No < 1 then
+    No := 1;
+  Veri.DisableControls;
+  try
+    Veri.First;
+    Veri.MoveBy(No - 1);
+  finally
+    Veri.EnableControls;
+  end;
+end;
+
+procedure TSonucGrid.MarkdownTik(Sender: TObject);
+begin
+  MarkdownKopyala;
+end;
+
+procedure TSonucGrid.KolonaGitTik(Sender: TObject);
+var
+  Yazi: string;
+begin
+  Yazi := '';
+  if InputQuery(T('KOLONA_GIT_BASLIK'), T('KOLONA_GIT_SORU'), Yazi) and (Trim(Yazi) <> '') then
+    if not KolonaGit(Yazi) then
+      ShowMessage(TF('BILGI_KOLON_YOK', [Trim(Yazi)]));
+end;
+
+procedure TSonucGrid.KaydaGitTik(Sender: TObject);
+var
+  Yazi: string;
+  No: Integer;
+begin
+  Yazi := '';
+  if InputQuery(T('KAYDA_GIT_BASLIK'), T('KAYDA_GIT_SORU'), Yazi) and TryStrToInt(Trim(Yazi), No) then
+    KaydaGit(No);
 end;
 
 { ---------- Sag tik: kolon adlari ve JSON ---------- }
