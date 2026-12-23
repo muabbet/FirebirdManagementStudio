@@ -29,10 +29,23 @@ function KartSuz(const Satirlar: TArray<TKartSatiri>; const Yazi: string; BosGiz
 { "Tumunu kopyala": her alan bir satir, "AD<sekme>deger" (NULL yazisi verilir). Satir sonlari deger icinde kalir. }
 function KartMetni(const Satirlar: TArray<TKartSatiri>; const NullYazisi, IkiliYazisi: string): string;
 
+{ Alanin degerini dosyaya yazar: ikili BLOB bayt bayt, digerleri imsiz UTF-8 yazi. NULL ise bos dosya. }
+procedure DegeriDosyayaYaz(Alan: TField; const Yol: string);
+
 implementation
 
 uses
-  System.SysUtils, System.StrUtils, uAktar;
+  System.SysUtils, System.StrUtils, System.IOUtils, uAktar;
+
+procedure DegeriDosyayaYaz(Alan: TField; const Yol: string);
+begin
+  if Alan.IsNull then
+    TFile.WriteAllBytes(Yol, nil)
+  else if AlanIkiliMi(Alan) then
+    TFile.WriteAllBytes(Yol, Alan.AsBytes)
+  else
+    TFile.WriteAllBytes(Yol, TEncoding.UTF8.GetBytes(Alan.AsString));
+end;
 
 function KartSatirlari(Veri: TDataSet): TArray<TKartSatiri>;
 var

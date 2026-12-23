@@ -269,6 +269,12 @@ object frmAna: TfrmAna
     object miTabloBosalt: TMenuItem
       OnClick = miTabloBosaltClick
     end
+    object miAdlariKopyala: TMenuItem
+      OnClick = miAdlariKopyalaClick
+    end
+    object miTablosunuAc: TMenuItem
+      OnClick = miTablosunuAcClick
+    end
     object miAciklama: TMenuItem
       OnClick = miAciklamaClick
     end
@@ -321,6 +327,9 @@ object frmAna: TfrmAna
     end
     object miSekmeAdlandir: TMenuItem
       OnClick = miSekmeAdlandirClick
+    end
+    object miSekmeKlasor: TMenuItem
+      OnClick = miSekmeKlasorClick
     end
     object miSekmeGeriAc: TMenuItem
       OnClick = miSekmeGeriAcClick

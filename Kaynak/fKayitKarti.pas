@@ -7,7 +7,7 @@ interface
 
 uses
   System.SysUtils, System.Classes, System.Types, Vcl.Controls, Vcl.Forms, Vcl.StdCtrls, Vcl.ExtCtrls, Vcl.ComCtrls,
-  Vcl.Graphics, Vcl.Clipbrd, Data.DB,
+  Vcl.Graphics, Vcl.Clipbrd, Vcl.Dialogs, Data.DB,
   uDil, uKayitKarti;
 
 type
@@ -24,12 +24,14 @@ type
     pnlAlt: TPanel;
     btnKopyala: TButton;
     btnTumunuKopyala: TButton;
+    btnDosyaya: TButton;
     btnKapat: TButton;
     procedure edtAraChange(Sender: TObject);
     procedure btnOncekiClick(Sender: TObject);
     procedure btnSonrakiClick(Sender: TObject);
     procedure btnKopyalaClick(Sender: TObject);
     procedure btnTumunuKopyalaClick(Sender: TObject);
+    procedure btnDosyayaClick(Sender: TObject);
     procedure lvAlanlarSelectItem(Sender: TObject; Item: TListItem; Selected: Boolean);
     procedure lvAlanlarCustomDrawSubItem(Sender: TCustomListView; Item: TListItem; SubItem: Integer;
       State: TCustomDrawState; var DefaultDraw: Boolean);
@@ -72,6 +74,8 @@ begin
     Pencere.btnKopyala.Caption := T('KART_KOPYALA');
     Pencere.btnTumunuKopyala.Caption := T('KART_TUMUNU_KOPYALA');
     Pencere.btnKapat.Caption := T('BTN_KAPAT');
+    Pencere.btnDosyaya.Caption := T('KART_DOSYAYA');
+    DugmeyiYaziyaUydur(Pencere, Pencere.btnDosyaya);
     Pencere.edtAra.TextHint := T('KART_ARA');
     Pencere.chkBos.Caption := T('KART_BOS_GIZLE');
     Pencere.Canvas.Font.Assign(Pencere.Font);
@@ -193,6 +197,35 @@ procedure TfrmKayitKarti.btnKopyalaClick(Sender: TObject);
 begin
   if lvAlanlar.Selected <> nil then
     Clipboard.AsText := memDeger.Text;
+end;
+
+{ Secili kolonun degerini (ikili BLOB dahil) secilen dosyaya yazar; var olan dosya icin Windows sorar. }
+procedure TfrmKayitKarti.btnDosyayaClick(Sender: TObject);
+var
+  Alan: TField;
+  Pencere: TSaveDialog;
+begin
+  if lvAlanlar.Selected = nil then
+    Exit;
+  Alan := FVeri.FindField(lvAlanlar.Selected.Caption);
+  if Alan = nil then
+    Exit;
+  Pencere := TSaveDialog.Create(nil);
+  try
+    Pencere.Title := T('KART_DOSYAYA');
+    Pencere.Options := Pencere.Options + [ofOverwritePrompt];
+    Pencere.FileName := Alan.FieldName;
+    if not Pencere.Execute then
+      Exit;
+    try
+      DegeriDosyayaYaz(Alan, Pencere.FileName);
+    except
+      on E: Exception do
+        ShowMessage(TF('ERR_SQL_YAZILAMADI', [Pencere.FileName]) + sLineBreak + E.Message);
+    end;
+  finally
+    Pencere.Free;
+  end;
 end;
 
 procedure TfrmKayitKarti.btnTumunuKopyalaClick(Sender: TObject);

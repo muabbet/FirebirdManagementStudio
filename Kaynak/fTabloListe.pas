@@ -7,7 +7,7 @@ unit fTabloListe;
 interface
 
 uses
-  System.SysUtils, System.Classes, System.StrUtils, Vcl.Controls, Vcl.Forms, Vcl.ExtCtrls, Vcl.StdCtrls,
+  Vcl.Menus, Vcl.Clipbrd, System.SysUtils, System.Classes, System.StrUtils, Vcl.Controls, Vcl.Forms, Vcl.ExtCtrls, Vcl.StdCtrls,
   Vcl.ComCtrls,
   uDil, uBaglanti, uMetadata;
 
@@ -18,6 +18,10 @@ type
     pnlAyrinti: TPanel;
     lblAyrinti: TLabel;
     lvAlanlar: TListView;
+    pmListe: TPopupMenu;
+    miListeKopyala: TMenuItem;
+    procedure pmListePopup(Sender: TObject);
+    procedure miListeKopyalaClick(Sender: TObject);
     procedure lvTablolarColumnClick(Sender: TObject; Column: TListColumn);
     procedure lvTablolarCompare(Sender: TObject; Item1, Item2: TListItem; Data: Integer; var Compare: Integer);
     procedure lvTablolarSelectItem(Sender: TObject; Item: TListItem; Selected: Boolean);
@@ -98,6 +102,30 @@ begin
   begin
     Satir.Selected := True;
     Satir.MakeVisible(False);
+  end;
+end;
+
+procedure TTabloListeSekme.pmListePopup(Sender: TObject);
+begin
+  miListeKopyala.Caption := T('MENU_LISTE_KOPYALA');
+  miListeKopyala.Enabled := lvTablolar.Items.Count > 0;
+end;
+
+{ Tablo listesi (ad, alan sayisi, aciklama) ekrandaki siralamayla, sekmeyle ayrili panoya. }
+procedure TTabloListeSekme.miListeKopyalaClick(Sender: TObject);
+var
+  Metin: TStringList;
+  Satir: TListItem;
+begin
+  Metin := TStringList.Create;
+  try
+    Metin.Add(T('LISTE_SUTUN_TABLO') + #9 + T('LISTE_SUTUN_ALAN_SAYISI') + #9 + T('LISTE_SUTUN_ACIKLAMA'));
+    for Satir in lvTablolar.Items do
+      Metin.Add(Satir.Caption + #9 + Satir.SubItems[0] + #9 +
+        StringReplace(StringReplace(Satir.SubItems[1], #13, '', [rfReplaceAll]), #10, ' ', [rfReplaceAll]));
+    Clipboard.AsText := Metin.Text;
+  finally
+    Metin.Free;
   end;
 end;
 

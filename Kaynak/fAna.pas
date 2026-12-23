@@ -86,6 +86,9 @@ type
     miTabloKopyala: TMenuItem;
     miTabloBosalt: TMenuItem;
     miAciklama: TMenuItem;
+    miAdlariKopyala: TMenuItem;
+    miTablosunuAc: TMenuItem;
+    miSekmeKlasor: TMenuItem;
     miNesneSil: TMenuItem;
     miBaglan: TMenuItem;
     miKes: TMenuItem;
@@ -190,6 +193,9 @@ type
     procedure miSekmeCogaltClick(Sender: TObject);
     procedure miSekmeGeriAcClick(Sender: TObject);
     procedure miSekmeAdlandirClick(Sender: TObject);
+    procedure miAdlariKopyalaClick(Sender: TObject);
+    procedure miTablosunuAcClick(Sender: TObject);
+    procedure miSekmeKlasorClick(Sender: TObject);
     procedure miYolKopyalaClick(Sender: TObject);
     procedure btnAgacDaraltClick(Sender: TObject);
     procedure btnKisayollarClick(Sender: TObject);
@@ -713,6 +719,9 @@ begin
   miNesneSil.Caption := T('MENU_SIL');
   miTabloBosalt.Caption := T('MENU_TABLO_BOSALT');
   miAciklama.Caption := T('MENU_ACIKLAMA');
+  miAdlariKopyala.Caption := T('MENU_ADLARI_KOPYALA');
+  miTablosunuAc.Caption := T('MENU_TABLOSUNU_AC');
+  miSekmeKlasor.Caption := T('MENU_KLASORU_AC');
   miTabloKopyala.Caption := T('MENU_TABLO_KOPYALA');
   miYeniTabloTasarim.Caption := T('MENU_YENI_TABLO_TASARIM');
   miBaglan.Caption := T('BTN_BAGLAN');
@@ -3713,6 +3722,9 @@ begin
   miTabloKopyala.Visible := miTabloBosalt.Visible;
   { Aciklama (COMMENT ON): her nesne turunde. }
   miAciklama.Visible := Uretilebilir;
+  miAdlariKopyala.Visible := (not Bos) and (Tur = atDal) and Acik and (Dugme.Count > 0);
+  miTablosunuAc.Visible := (not Bos) and (Tur = atNesne) and (OgeAl(Dugme).DalNo = DAL_TETIKLEYICI) and
+    not OgeAl(Dugme).Duzenlenemez;
   { Dala sag tik: yeni exception / domain. }
   miYeniNesne.Visible := (not Bos) and (Tur = atDal) and Acik and (OgeAl(Dugme).DalNo in [DAL_TABLO, DAL_DOMAIN, DAL_ISTISNA, DAL_GENERATOR]);
   miYeniTabloTasarim.Visible := miYeniNesne.Visible and (OgeAl(Dugme).DalNo = DAL_TABLO);
@@ -4074,6 +4086,77 @@ begin
   MesajYaz(T('MSG_SEKME_YENILENDI'));
 end;
 
+{ Dalda gorunen (suzgece uyan) nesnelerin adlari, satir satir panoya. }
+procedure TfrmAna.miAdlariKopyalaClick(Sender: TObject);
+var
+  Dugme: TTreeNode;
+  Adlar: TStringList;
+begin
+  if tvNesneler.Selected = nil then
+    Exit;
+  Adlar := TStringList.Create;
+  try
+    Dugme := tvNesneler.Selected.getFirstChild;
+    while Dugme <> nil do
+    begin
+      Adlar.Add(AdiYaz(FbAcikBaglanti(OgeAl(Dugme).BaglantiAd), OgeAl(Dugme).Ad));
+      Dugme := Dugme.getNextSibling;
+    end;
+    if Adlar.Count = 0 then
+      Exit;
+    Clipboard.AsText := Adlar.Text;
+    memSonuc.Lines.Add(TF('MSG_ADLAR_KOPYALANDI', [Adlar.Count]));
+  finally
+    Adlar.Free;
+  end;
+end;
+
+{ Tetikleyicinin bagli oldugu tabloyu (view ise hicbir sey yapmaz) kendi sekmesinde acar. }
+procedure TfrmAna.miTablosunuAcClick(Sender: TObject);
+var
+  Oge: TAgacOgesi;
+  Bag: TAcikBaglanti;
+  Tablo: string;
+  Tablolar: TStringList;
+begin
+  if tvNesneler.Selected = nil then
+    Exit;
+  Oge := OgeAl(tvNesneler.Selected);
+  Bag := FbAcikBaglanti(Oge.BaglantiAd);
+  if Bag = nil then
+    Exit;
+  Tablolar := TStringList.Create;
+  try
+    try
+      Tablo := TetikleyiciTablosu(Bag, Oge.Ad);
+      TablolariGetir(Bag, Tablolar);
+    except
+      on E: Exception do
+      begin
+        memSonuc.Lines.Add(HataMetniniCevir(E));
+        Exit;
+      end;
+    end;
+    if Tablolar.IndexOf(Tablo) >= 0 then
+      TabloSekmesiAc(Oge.BaglantiAd, Tablo)
+    else
+      memSonuc.Lines.Add(T('MSG_TABLOSU_YOK'));
+  finally
+    Tablolar.Free;
+  end;
+end;
+
+procedure TfrmAna.miSekmeKlasorClick(Sender: TObject);
+var
+  Sekme: TSorguSekme;
+begin
+  if pcCalisma.ActivePage = nil then
+    Exit;
+  Sekme := SorguSekmeAl(pcCalisma.ActivePage);
+  if (Sekme <> nil) and (Sekme.Dosya <> '') then
+    KlasordeGoster(Sekme.Dosya);
+end;
+
 procedure TfrmAna.miTumSekmeleriKapatClick(Sender: TObject);
 begin
   TumSekmeleriKapat;
@@ -4089,6 +4172,7 @@ begin
   miSekmeCogalt.Enabled := (Sayfa <> nil) and (SorguSekmeAl(Sayfa) <> nil);
   miSekmeGeriAc.Enabled := KapatilanSayisi > 0;
   miSekmeAdlandir.Enabled := Sayfa <> nil;
+  miSekmeKlasor.Visible := (Sayfa <> nil) and (SorguSekmeAl(Sayfa) <> nil) and (SorguSekmeAl(Sayfa).Dosya <> '');
   miTumSekmeleriKapat.Enabled := pcCalisma.PageCount > 0;
   miSekmeYenile.Enabled := (Sayfa <> nil) and
     ((SekmeAl(Sayfa) <> nil) or (ListeSekmeAl(Sayfa) <> nil) or (KullanicilarAl(Sayfa) <> nil));

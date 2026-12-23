@@ -180,6 +180,21 @@ object frmKayitKarti: TfrmKayitKarti
       TabOrder = 1
       OnClick = btnTumunuKopyalaClick
     end
+    object btnDosyaya: TButton
+      AlignWithMargins = True
+      Left = 180
+      Top = 8
+      Width = 80
+      Height = 34
+      Margins.Left = 0
+      Margins.Top = 8
+      Margins.Right = 4
+      Margins.Bottom = 10
+      Align = alLeft
+      Constraints.MinWidth = 80
+      TabOrder = 3
+      OnClick = btnDosyayaClick
+    end
     object btnKapat: TButton
       AlignWithMargins = True
       Left = 568

@@ -132,6 +132,21 @@ object frmGecmis: TfrmGecmis
       TabOrder = 0
       OnClick = btnEditoreClick
     end
+    object btnPanoya: TButton
+      AlignWithMargins = True
+      Left = 136
+      Top = 8
+      Width = 100
+      Height = 34
+      Margins.Left = 4
+      Margins.Top = 8
+      Margins.Right = 4
+      Margins.Bottom = 12
+      Align = alLeft
+      Constraints.MinWidth = 100
+      TabOrder = 6
+      OnClick = btnPanoyaClick
+    end
     object btnSikEkle: TButton
       AlignWithMargins = True
       Left = 140

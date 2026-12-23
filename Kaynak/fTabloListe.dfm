@@ -4,7 +4,16 @@ object TabloListeSekme: TTabloListeSekme
   Width = 820
   Height = 520
   TabOrder = 0
+  object pmListe: TPopupMenu
+    OnPopup = pmListePopup
+    Left = 64
+    Top = 64
+    object miListeKopyala: TMenuItem
+      OnClick = miListeKopyalaClick
+    end
+  end
   object lvTablolar: TListView
+    PopupMenu = pmListe
     AlignWithMargins = True
     Left = 8
     Top = 8

@@ -325,6 +325,9 @@ function SayiHassasiyetiAzami(Bag: TAcikBaglanti): Integer;
 { anahtar_kelimeler.txt dosyasindan, Surum ("5.0.4") icin gecerli kelimeleri okur. }
 procedure AnahtarKelimeleriOku(const Dosya, Surum: string; Hedef: TStrings);
 
+{ Tetikleyicinin bagli oldugu tablo (veritabani/DDL tetikleyicisinde bos). }
+function TetikleyiciTablosu(Bag: TAcikBaglanti; const Ad: string): string;
+
 implementation
 
 procedure ListeyiDoldur(Sorgu: TFDMetaInfoQuery; const AdAlani: string; Hedef: TStrings);
@@ -2031,6 +2034,24 @@ begin
     Result := KullanicilariSqlOku(Bag)
   else
     Result := KullanicilariServisOku(Bag);
+end;
+
+function TetikleyiciTablosu(Bag: TAcikBaglanti; const Ad: string): string;
+var
+  Sorgu: TFDQuery;
+begin
+  Result := '';
+  Sorgu := TFDQuery.Create(nil);
+  try
+    Sorgu.Connection := Bag.Baglanti;
+    Sorgu.SQL.Text := 'SELECT RDB$RELATION_NAME FROM RDB$TRIGGERS WHERE RDB$TRIGGER_NAME = :AD';
+    Sorgu.ParamByName('AD').AsString := Ad;
+    Sorgu.Open;
+    if not Sorgu.Eof then
+      Result := TrimRight(Sorgu.Fields[0].AsString);
+  finally
+    Sorgu.Free;
+  end;
 end;
 
 end.

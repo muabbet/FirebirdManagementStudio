@@ -7,7 +7,7 @@ unit fGecmis;
 interface
 
 uses
-  System.SysUtils, System.Classes, Vcl.Controls, Vcl.Forms, Vcl.StdCtrls, Vcl.ExtCtrls, Vcl.ComCtrls, System.StrUtils,
+  Vcl.Clipbrd, System.SysUtils, System.Classes, Vcl.Controls, Vcl.Forms, Vcl.StdCtrls, Vcl.ExtCtrls, Vcl.ComCtrls, System.StrUtils,
   uDil, uOnay, uSorguGecmisi, fMetinSor;
 
 type
@@ -26,6 +26,7 @@ type
     btnSil: TButton;
     btnTemizle: TButton;
     btnKapat: TButton;
+    btnPanoya: TButton;
     edtAra: TEdit;
     procedure edtAraChange(Sender: TObject);
     procedure pgSekmelerChange(Sender: TObject);
@@ -33,6 +34,7 @@ type
     procedure lvSikSelectItem(Sender: TObject; Item: TListItem; Selected: Boolean);
     procedure lvDblClick(Sender: TObject);
     procedure btnEditoreClick(Sender: TObject);
+    procedure btnPanoyaClick(Sender: TObject);
     procedure btnSikEkleClick(Sender: TObject);
     procedure btnEditordekiniEkleClick(Sender: TObject);
     procedure btnSilClick(Sender: TObject);
@@ -98,6 +100,8 @@ begin
   btnTemizle.Caption := T('GECMIS_TEMIZLE');
   btnKapat.Caption := T('BTN_KAPAT');
   DugmeyiYaziyaUydur(btnEditore);
+  btnPanoya.Caption := T('GECMIS_PANOYA');
+  DugmeyiYaziyaUydur(btnPanoya);
   DugmeyiYaziyaUydur(btnSikEkle);
   DugmeyiYaziyaUydur(btnEditordekiniEkle);
   DugmeyiYaziyaUydur(btnSil);
@@ -184,6 +188,7 @@ begin
   btnEditordekiniEkle.Visible := not GecmisSekmesi;
   btnSil.Visible := not GecmisSekmesi;
   btnEditore.Enabled := SeciliSql <> '';
+  btnPanoya.Enabled := SeciliSql <> '';
   btnSikEkle.Enabled := SeciliSql <> '';
   btnSil.Enabled := SeciliSql <> '';
   btnTemizle.Enabled := Length(FGecmis) > 0;
@@ -238,6 +243,12 @@ begin
     Exit;
   FSecilen := SeciliSql;
   ModalResult := mrOk;
+end;
+
+procedure TfrmGecmis.btnPanoyaClick(Sender: TObject);
+begin
+  if SeciliSql <> '' then
+    Clipboard.AsText := SeciliSql;
 end;
 
 { Gecmiste secili sorguyu sik kullanilanlara ekler (ad sorulur). }
