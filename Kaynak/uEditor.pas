@@ -98,6 +98,8 @@ type
     procedure DegisimiSifirla;
     { Editorun tum yazisini degistirir (calistirmaz). }
     procedure MetinYaz(const Metin: string);
+    { Imlecin yerine (secim varsa onun yerine) yazar; Ctrl+Z ile geri alinir. }
+    procedure ImleceEkle(const Metin: string);
     { Dosya: anahtar_kelimeler.txt yolu. Surum: sunucu surumu ("5.0.4"); bos ise tum kelimeler. }
     procedure AnahtarKelimeleriYukle(const Dosya, Surum: string);
     { Tablo, view, prosedur, generator adlarini oneri listesine koyar. }
@@ -466,6 +468,11 @@ end;
 procedure TSqlEditor.AnahtarKelimeleriYukle(const Dosya, Surum: string);
 begin
   AnahtarKelimeleriOku(Dosya, Surum, FAnahtarKelimeler);
+end;
+
+procedure TSqlEditor.ImleceEkle(const Metin: string);
+begin
+  FEdit.SelText := Metin;
 end;
 
 procedure TSqlEditor.MetinYaz(const Metin: string);

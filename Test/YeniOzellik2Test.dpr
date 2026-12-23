@@ -104,6 +104,7 @@ var
   Acik: TAcikBaglanti;
   Bag, Dal, Dugme: TTreeNode;
   Liste: TTabloListeSekme;
+  Sorgu: TSorguSekme;
   Veri: TFDMemTable;
   Dosya: string;
   Sayi, i: Integer;
@@ -183,6 +184,42 @@ begin
     Liste.miListeKopyalaClick(nil);
     Bekle(300);
     Kontrol('Tablo listesi: kopyala', Pano.Contains('CARI' + #9 + '1') and Pano.Contains('STOK' + #9 + '2'), Pano);
+  end;
+
+  { Adi sorguya ekle ve sekme tasima }
+  frmAna.tvNesneler.SetFocus;
+  Tus(Ord('T'), True, False, False);
+  Dal := DalBul(T('AGAC_TABLOLAR'));
+  frmAna.tvNesneler.Selected := Dal.getFirstChild;
+  Sorgu := Cerceve(frmAna.pcCalisma.ActivePage) as TSorguSekme;
+  frmAna.miAdiSorguyaClick(nil);
+  Kontrol('Adi sorguya ekle', Sorgu.TumMetin.Trim = 'CARI', Sorgu.TumMetin);
+  Sayi := frmAna.pcCalisma.ActivePage.PageIndex;
+  frmAna.miSekmeSolaClick(nil);
+  Kontrol('Sekme sola', frmAna.pcCalisma.ActivePage.PageIndex = Sayi - 1);
+  frmAna.miSekmeSagaClick(nil);
+  Kontrol('Sekme saga', frmAna.pcCalisma.ActivePage.PageIndex = Sayi);
+
+  { Baglanti listesi disa / ice aktarma (test veri klasorunde) }
+  Dosya := TPath.Combine(GetEnvironmentVariable('FBTEST_KLASOR'), 'disa.json');
+  KlasorEkle('K1');
+  BaglantiKlasoruAyarla('TEST', 'K1');
+  BaglantilariDisaAktar(Dosya);
+  Kontrol('Disa aktar: sifre yok', not TFile.ReadAllText(Dosya).Contains('"SifreDpapi": "A'));
+  Kontrol('Disa aktar: asil sifre duruyor', KayitliBaglantiBul('TEST', Tanim) and (Tanim.Sifre <> ''));
+  Kontrol('Ice aktar: ayni ad atlanir', Length(BaglantilariIceAktar(Dosya)) = 0);
+  BaglantiListedenKaldir('TEST');
+  KlasorKaldir('K1');
+  Kontrol('Ice aktar: ekler', Length(BaglantilariIceAktar(Dosya)) = 1);
+  Kontrol('Ice aktar: klasor ve sifresiz', KayitliBaglantiBul('TEST', Tanim) and (Tanim.Klasor = 'K1') and
+    (Tanim.Sifre = '') and not Tanim.SifreyiKaydet);
+  TFile.WriteAllText(Dosya, 'merhaba');
+  try
+    BaglantilariIceAktar(Dosya);
+    Kontrol('Ice aktar: baska dosya reddedilir', False);
+  except
+    on E: EKayitKurali do
+      Kontrol('Ice aktar: baska dosya reddedilir, dosya yerinde', TFile.Exists(Dosya));
   end;
 
   { Degeri dosyaya yaz }

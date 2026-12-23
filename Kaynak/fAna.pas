@@ -87,6 +87,11 @@ type
     miTabloBosalt: TMenuItem;
     miAciklama: TMenuItem;
     miAdlariKopyala: TMenuItem;
+    miAdiSorguya: TMenuItem;
+    miBagDisaAktar: TMenuItem;
+    miBagIceAktar: TMenuItem;
+    miSekmeSola: TMenuItem;
+    miSekmeSaga: TMenuItem;
     miTablosunuAc: TMenuItem;
     miSekmeKlasor: TMenuItem;
     miNesneSil: TMenuItem;
@@ -194,6 +199,11 @@ type
     procedure miSekmeGeriAcClick(Sender: TObject);
     procedure miSekmeAdlandirClick(Sender: TObject);
     procedure miAdlariKopyalaClick(Sender: TObject);
+    procedure miAdiSorguyaClick(Sender: TObject);
+    procedure miBagDisaAktarClick(Sender: TObject);
+    procedure miBagIceAktarClick(Sender: TObject);
+    procedure miSekmeSolaClick(Sender: TObject);
+    procedure miSekmeSagaClick(Sender: TObject);
     procedure miTablosunuAcClick(Sender: TObject);
     procedure miSekmeKlasorClick(Sender: TObject);
     procedure miYolKopyalaClick(Sender: TObject);
@@ -720,6 +730,11 @@ begin
   miTabloBosalt.Caption := T('MENU_TABLO_BOSALT');
   miAciklama.Caption := T('MENU_ACIKLAMA');
   miAdlariKopyala.Caption := T('MENU_ADLARI_KOPYALA');
+  miAdiSorguya.Caption := T('MENU_ADI_SORGUYA');
+  miBagDisaAktar.Caption := T('MENU_BAG_DISA_AKTAR');
+  miBagIceAktar.Caption := T('MENU_BAG_ICE_AKTAR');
+  miSekmeSola.Caption := T('MENU_SEKME_SOLA');
+  miSekmeSaga.Caption := T('MENU_SEKME_SAGA');
   miTablosunuAc.Caption := T('MENU_TABLOSUNU_AC');
   miSekmeKlasor.Caption := T('MENU_KLASORU_AC');
   miTabloKopyala.Caption := T('MENU_TABLO_KOPYALA');
@@ -3722,6 +3737,10 @@ begin
   miTabloKopyala.Visible := miTabloBosalt.Visible;
   { Aciklama (COMMENT ON): her nesne turunde. }
   miAciklama.Visible := Uretilebilir;
+  miBagDisaAktar.Visible := Bos;
+  miBagIceAktar.Visible := Bos;
+  miAdiSorguya.Visible := (not Bos) and (Tur = atNesne) and (AktifSorguSekmesi <> nil) and
+    SameText(AktifSorguSekmesi.BaglantiAd, OgeAl(Dugme).BaglantiAd);
   miAdlariKopyala.Visible := (not Bos) and (Tur = atDal) and Acik and (Dugme.Count > 0);
   miTablosunuAc.Visible := (not Bos) and (Tur = atNesne) and (OgeAl(Dugme).DalNo = DAL_TETIKLEYICI) and
     not OgeAl(Dugme).Duzenlenemez;
@@ -4157,6 +4176,97 @@ begin
     KlasordeGoster(Sekme.Dosya);
 end;
 
+procedure TfrmAna.miAdiSorguyaClick(Sender: TObject);
+var
+  Sekme: TSorguSekme;
+  Oge: TAgacOgesi;
+begin
+  Sekme := AktifSorguSekmesi;
+  if (Sekme = nil) or (tvNesneler.Selected = nil) then
+    Exit;
+  Oge := OgeAl(tvNesneler.Selected);
+  Sekme.ImleceEkle(AdiYaz(FbAcikBaglanti(Oge.BaglantiAd), Oge.Ad));
+end;
+
+procedure TfrmAna.miSekmeSolaClick(Sender: TObject);
+begin
+  if (pcCalisma.ActivePage <> nil) and (pcCalisma.ActivePage.PageIndex > 0) then
+    pcCalisma.ActivePage.PageIndex := pcCalisma.ActivePage.PageIndex - 1;
+end;
+
+procedure TfrmAna.miSekmeSagaClick(Sender: TObject);
+begin
+  if (pcCalisma.ActivePage <> nil) and (pcCalisma.ActivePage.PageIndex < pcCalisma.PageCount - 1) then
+    pcCalisma.ActivePage.PageIndex := pcCalisma.ActivePage.PageIndex + 1;
+end;
+
+{ Kayitli baglantilari (sifresiz) bir dosyaya yazar: baska bilgisayara tasimak icin. }
+procedure TfrmAna.miBagDisaAktarClick(Sender: TObject);
+var
+  Pencere: TSaveDialog;
+begin
+  Pencere := TSaveDialog.Create(nil);
+  try
+    Pencere.Title := T('MENU_BAG_DISA_AKTAR');
+    Pencere.Filter := 'JSON|*.json';
+    Pencere.DefaultExt := 'json';
+    Pencere.FileName := 'baglantilar_disa.json';
+    Pencere.Options := Pencere.Options + [ofOverwritePrompt];
+    if not Pencere.Execute then
+      Exit;
+    try
+      BaglantilariDisaAktar(Pencere.FileName);
+      memSonuc.Lines.Add(TF('MSG_BAG_DISA_AKTARILDI', [Pencere.FileName]));
+    except
+      on E: Exception do
+        UyariGoster(E.Message);
+    end;
+  finally
+    Pencere.Free;
+  end;
+end;
+
+{ Dosyadaki baglantilari ekler (ayni adli olana dokunulmaz); yalniz yeni dugumler eklenir, acik baglantilar kalir. }
+procedure TfrmAna.miBagIceAktarClick(Sender: TObject);
+var
+  Pencere: TOpenDialog;
+  Eklenen: TArray<TBaglantiTanimi>;
+  Klasor: TKlasorKaydi;
+  Tanim: TBaglantiTanimi;
+  Ust: TTreeNode;
+begin
+  Pencere := TOpenDialog.Create(nil);
+  try
+    Pencere.Title := T('MENU_BAG_ICE_AKTAR');
+    Pencere.Filter := 'JSON|*.json';
+    Pencere.Options := Pencere.Options + [ofFileMustExist];
+    if not Pencere.Execute then
+      Exit;
+    try
+      Eklenen := BaglantilariIceAktar(Pencere.FileName);
+    except
+      on E: Exception do
+      begin
+        UyariGoster(E.Message);
+        Exit;
+      end;
+    end;
+  finally
+    Pencere.Free;
+  end;
+  for Klasor in KayitliKlasorAgaci do
+    if KlasorDugmesiBul(Klasor.Ad) = nil then
+      KlasorDugmesiEkle(Klasor.Ad, KlasorDugmesiBul(Klasor.Ust));
+  for Tanim in Eklenen do
+  begin
+    Ust := nil;
+    if Tanim.Klasor <> '' then
+      Ust := KlasorDugmesiBul(Tanim.Klasor);
+    BaglantiDugmesiEkle(Ust, Tanim.Ad);
+  end;
+  memSonuc.Lines.Add(TF('MSG_BAG_ICE_AKTARILDI', [Length(Eklenen)]));
+end;
+
 procedure TfrmAna.miTumSekmeleriKapatClick(Sender: TObject);
 begin
   TumSekmeleriKapat;
@@ -4172,6 +4282,8 @@ begin
   miSekmeCogalt.Enabled := (Sayfa <> nil) and (SorguSekmeAl(Sayfa) <> nil);
   miSekmeGeriAc.Enabled := KapatilanSayisi > 0;
   miSekmeAdlandir.Enabled := Sayfa <> nil;
+  miSekmeSola.Enabled := (Sayfa <> nil) and (Sayfa.PageIndex > 0);
+  miSekmeSaga.Enabled := (Sayfa <> nil) and (Sayfa.PageIndex < pcCalisma.PageCount - 1);
   miSekmeKlasor.Visible := (Sayfa <> nil) and (SorguSekmeAl(Sayfa) <> nil) and (SorguSekmeAl(Sayfa).Dosya <> '');
   miTumSekmeleriKapat.Enabled := pcCalisma.PageCount > 0;
   miSekmeYenile.Enabled := (Sayfa <> nil) and

@@ -21,6 +21,8 @@ type
     btnYenile: TButton;
     btnKopar: TButton;
     btnKapat: TButton;
+    btnListeKopyala: TButton;
+    procedure btnListeKopyalaClick(Sender: TObject);
     procedure btnYenileClick(Sender: TObject);
     procedure btnKoparClick(Sender: TObject);
   private
@@ -69,6 +71,8 @@ begin
   btnKapat.Caption := T('BTN_KAPAT');
   DugmeyiYaziyaUydur(btnYenile);
   DugmeyiYaziyaUydur(btnKopar);
+  btnListeKopyala.Caption := T('MENU_LISTE_KOPYALA');
+  DugmeyiYaziyaUydur(btnListeKopyala);
   DugmeyiYaziyaUydur(btnKapat);
 end;
 
@@ -135,6 +139,12 @@ end;
 procedure TfrmAktifBaglanti.btnYenileClick(Sender: TObject);
 begin
   Yenile;
+end;
+
+{ Ekrandaki listeyi basliklariyla panoya kopyalar. }
+procedure TfrmAktifBaglanti.btnListeKopyalaClick(Sender: TObject);
+begin
+  FGrid.TumunuKopyala(True);
 end;
 
 { Secili baglantiyi koparir: net onay (kim, hangi program, hangi adres, calisacak komut), sonra komut; sonuc mesaj alaninda. }

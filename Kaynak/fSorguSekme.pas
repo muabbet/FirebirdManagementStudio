@@ -129,6 +129,8 @@ type
     procedure DegisimiSifirla;
     procedure EditoreOdaklan;
     procedure MetinYaz(const Metin: string);
+    { Nesne adini imlecin yerine yazar ve editore odaklanir. }
+    procedure ImleceEkle(const Metin: string);
     { Editordeki yazinin tamami (oturum kaydi icin). }
     function TumMetin: string;
     function Baslik: string;
@@ -384,6 +386,12 @@ end;
 
 procedure TSorguSekme.EditoreOdaklan;
 begin
+  FEditor.OdakVer;
+end;
+
+procedure TSorguSekme.ImleceEkle(const Metin: string);
+begin
+  FEditor.ImleceEkle(Metin);
   FEditor.OdakVer;
 end;
 

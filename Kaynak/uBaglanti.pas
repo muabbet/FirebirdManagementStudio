@@ -81,6 +81,12 @@ procedure KlasorKaldir(const Ad: string);
 procedure BaglantiKlasoruAyarla(const BaglantiAd, Klasor: string);
 function BozukDosyaUyarisiAl: string;
 
+{ Kayitli baglanti listesini (klasorleriyle) baska bir dosyaya yazar; sifreler YAZILMAZ. }
+procedure BaglantilariDisaAktar(const Yol: string);
+{ Boyle bir dosyadaki baglantilari ekler; ayni adli kayit varsa ona dokunulmaz (atlanir). Eklenenler doner.
+  Dosya baglanti listesi degilse EKayitKurali; dosyaya hicbir sey yapilmaz. }
+function BaglantilariIceAktar(const Yol: string): TArray<TBaglantiTanimi>;
+
 { Acik baglantilar }
 function FbBaglan(const Tanim: TBaglantiTanimi): TAcikBaglanti;
 { Acik baglanti listesine EKLENMEYEN baglanti (coklu veritabani sorgusu icin): isi bitince cagiran Free eder.
@@ -311,8 +317,9 @@ end;
 
 { Dosyayi okur. Eski bicim (Klasor ve Klasorler olmayan) da okunur. Okunamayan
   dosya "bos liste" sayilmaz: silinmez, yanina tasinir. }
-function DosyayiOku: TKayit;
+function DosyayiOku(const Yol: string = ''): TKayit;
 var
+  Dosya: string;
   Kok: TJSONValue;
   Dizi, KlasorDizisi: TJSONArray;
   UstNesnesi: TJSONObject;
@@ -323,9 +330,12 @@ var
   i: Integer;
 begin
   Result := TKayit.Create;
-  if not TFile.Exists(BaglantiDosyasi) then
+  Dosya := Yol;
+  if Dosya = '' then
+    Dosya := BaglantiDosyasi;
+  if not TFile.Exists(Dosya) then
     Exit;
-  Kok := TJSONObject.ParseJSONValue(TFile.ReadAllText(BaglantiDosyasi, TEncoding.UTF8));
+  Kok := TJSONObject.ParseJSONValue(TFile.ReadAllText(Dosya, TEncoding.UTF8));
   if (Kok = nil) or not (Kok is TJSONObject) then
   begin
     Kok.Free;
@@ -389,8 +399,9 @@ begin
   end;
 end;
 
-procedure DosyayiYaz(Kayit: TKayit);
+procedure DosyayiYaz(Kayit: TKayit; const Yol: string = '');
 var
+  Hedef: string;
   Kok: TJSONObject;
   Dizi, KlasorDizisi: TJSONArray;
   UstNesnesi: TJSONObject;
@@ -430,13 +441,91 @@ begin
     end;
     { Once gecici dosyaya yazilir, sonra yerine konur: yazma yarida kesilirse
       eski dosya bozulmaz. }
-    Gecici := BaglantiDosyasi + '.tmp';
+    Hedef := Yol;
+    if Hedef = '' then
+      Hedef := BaglantiDosyasi;
+    Gecici := Hedef + '.tmp';
     TFile.WriteAllText(Gecici, Kok.Format(2), TEncoding.UTF8);
-    if not MoveFileEx(PChar(Gecici), PChar(BaglantiDosyasi),
+    if not MoveFileEx(PChar(Gecici), PChar(Hedef),
       MOVEFILE_REPLACE_EXISTING or MOVEFILE_WRITE_THROUGH) then
       RaiseLastOSError;
   finally
     Kok.Free;
+  end;
+end;
+
+procedure BaglantilariDisaAktar(const Yol: string);
+var
+  Kayit: TKayit;
+  Tanim: TBaglantiTanimi;
+  i: Integer;
+begin
+  if SameText(ExpandFileName(Yol), ExpandFileName(BaglantiDosyasi)) then
+    raise EKayitKurali.Create(T('ERR_AKTAR_AYNI_DOSYA'));
+  Kayit := DosyayiOku;
+  try
+    for i := 0 to Kayit.Baglantilar.Count - 1 do
+    begin
+      Tanim := Kayit.Baglantilar[i];
+      Tanim.Sifre := '';
+      Tanim.SifreyiKaydet := False;
+      Kayit.Baglantilar[i] := Tanim;
+    end;
+    DosyayiYaz(Kayit, Yol);
+  finally
+    Kayit.Free;
+  end;
+end;
+
+function BaglantilariIceAktar(const Yol: string): TArray<TBaglantiTanimi>;
+var
+  Kok: TJSONValue;
+  Dizi: TJSONArray;
+  Gelen, Kayit: TKayit;
+  Tanim: TBaglantiTanimi;
+  Yeni: TBaglantiTanimi;
+  Ad, Ust: string;
+  Gecerli: Boolean;
+begin
+  Result := nil;
+  { Once bakilir: baska bir dosya secildiyse DosyayiOku onu "bozuk" sayip tasimasin. }
+  Kok := TJSONObject.ParseJSONValue(TFile.ReadAllText(Yol, TEncoding.UTF8));
+  try
+    Gecerli := (Kok is TJSONObject) and Kok.TryGetValue<TJSONArray>('Baglantilar', Dizi);
+  finally
+    Kok.Free;
+  end;
+  if not Gecerli then
+    raise EKayitKurali.Create(T('ERR_AKTAR_DOSYA_DEGIL'));
+  Gelen := DosyayiOku(Yol);
+  try
+    Kayit := DosyayiOku;
+    try
+      for Ad in Gelen.Klasorler do
+        if KlasorSirasi(Kayit.Klasorler, Ad) < 0 then
+          Kayit.Klasorler.Add(Ad);
+      for Ad in Gelen.Klasorler do
+      begin
+        Ust := KlasorUstu(Gelen, Ad);
+        if (Ust <> '') and (KlasorUstu(Kayit, Ad) = '') and not DonguVarMi(Kayit, Ad, Ust) then
+          KlasorUstunuYaz(Kayit, Kayit.Klasorler[KlasorSirasi(Kayit.Klasorler, Ad)],
+            Kayit.Klasorler[KlasorSirasi(Kayit.Klasorler, Ust)]);
+      end;
+      for Tanim in Gelen.Baglantilar do
+        if (Tanim.Ad <> '') and (BaglantiSirasi(Kayit, Tanim.Ad) < 0) then
+        begin
+          Yeni := Tanim;
+          Yeni.Sifre := '';
+          Yeni.SifreyiKaydet := False;
+          Kayit.Baglantilar.Add(Yeni);
+          Result := Result + [Yeni];
+        end;
+      DosyayiYaz(Kayit);
+    finally
+      Kayit.Free;
+    end;
+  finally
+    Gelen.Free;
   end;
 end;
 

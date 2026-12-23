@@ -269,6 +269,9 @@ object frmAna: TfrmAna
     object miTabloBosalt: TMenuItem
       OnClick = miTabloBosaltClick
     end
+    object miAdiSorguya: TMenuItem
+      OnClick = miAdiSorguyaClick
+    end
     object miAdlariKopyala: TMenuItem
       OnClick = miAdlariKopyalaClick
     end
@@ -308,6 +311,12 @@ object frmAna: TfrmAna
     object miYeniKlasor: TMenuItem
       OnClick = miYeniKlasorClick
     end
+    object miBagDisaAktar: TMenuItem
+      OnClick = miBagDisaAktarClick
+    end
+    object miBagIceAktar: TMenuItem
+      OnClick = miBagIceAktarClick
+    end
   end
   object pmSekme: TPopupMenu
     OnPopup = pmSekmePopup
@@ -324,6 +333,12 @@ object frmAna: TfrmAna
     end
     object miSekmeCogalt: TMenuItem
       OnClick = miSekmeCogaltClick
+    end
+    object miSekmeSola: TMenuItem
+      OnClick = miSekmeSolaClick
+    end
+    object miSekmeSaga: TMenuItem
+      OnClick = miSekmeSagaClick
     end
     object miSekmeAdlandir: TMenuItem
       OnClick = miSekmeAdlandirClick
