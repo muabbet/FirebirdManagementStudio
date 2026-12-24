@@ -42,6 +42,9 @@ function VarsayilanCsvAdi(const Ad: string): string;
   Ikili BLOB kolonlari bos yazilir; ikili kolon atlandiysa ve/veya Excel siniri asildiysa Uyarilar'a cumle eklenir.
   Iptalde False doner; yazilan kisim tam satirlardan olusur. Hata istisna olarak firlar
   (cagiran AktarmaHatasiniCevir ile gosterir). }
+{ Degeri CSV alani olarak yazar: ayrac, tirnak ya da satir sonu iceriyorsa tirnaklanir. }
+function CsvAlani(const Deger: string; Ayrac: Char): string;
+
 function CsvAktar(Bag: TAcikBaglanti; const Sql: string; Yazici: TTextWriter; const Secenekler: TCsvSecenekleri;
   Uyarilar: TStrings; Ilerleme: TCsvIlerlemesi; out SatirSayisi: Int64): Boolean;
 

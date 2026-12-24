@@ -19,7 +19,7 @@ interface
 
 uses
   Winapi.Windows, System.SysUtils, System.Classes, System.Generics.Collections, Vcl.Controls, Vcl.Graphics, Vcl.ExtCtrls,
-  SynEdit, SynEditTypes, SynEditSearch, SynHighlighterSQL, SynCompletionProposal,
+  Vcl.Menus, SynEdit, SynEditTypes, SynEditSearch, SynHighlighterSQL, SynCompletionProposal,
   uDil, uSorgu, uMetadata, uBicimle;
 
 const
@@ -32,6 +32,10 @@ const
 function EditorYaziBoyu: Integer;
 { Boyu sinirlar icine ceker, saklar ve acik butun editorlere uygular. }
 procedure EditorYaziBoyunuAyarla(Boy: Integer);
+
+{ Butun editorlerde uzun satirlarin alt satira kaymasi (sag tik menusunden); veri klasorunde saklanir. }
+function SatirKaydirmaAcik: Boolean;
+procedure SatirKaydirmayiAyarla(Acik: Boolean);
 
 { Ctrl+Shift+L icin: satirlari (ve sekmeleri) IN listesine cevirir: ('a', 'b'). Bos satirlar ve tekrarlar atilir.
   Hepsi sayiysa tirnaksiz yazilir (basinda 0 olan kod, ornegin 007, metin sayilir); degilse tirnakli (tek tirnak iki yazilir). }
@@ -63,6 +67,11 @@ type
     FKolonlar: TObjectDictionary<string, TStringList>;
     FHataSatiri: Integer;
     FDurum: TPanel;
+    FMenu: TPopupMenu;
+    FMiGeriAl, FMiKes, FMiKopyala, FMiYapistir, FMiHepsi, FMiKaydir: TMenuItem;
+    procedure MenuAciliyor(Sender: TObject);
+    procedure MenuTik(Sender: TObject);
+    procedure MenuKur;
     procedure DurumDegisti(Sender: TObject; Changes: TSynStatusChanges);
     procedure HataSatiriRengi(Sender: TObject; Line: Integer; var Special: Boolean; var FG, BG: TColor);
     procedure MetinDegisti(Sender: TObject);
@@ -156,6 +165,35 @@ var
   GYaziBoyu: Integer;
   { Acik editorler; yazi boyu degisince hepsi guncellenir. }
   GEditorler: TList<TSqlEditor>;
+
+function KaydirmaDosyasi: string;
+begin
+  Result := TPath.Combine(UygulamaVeriKlasoru, 'satirkaydir.txt');
+end;
+
+function SatirKaydirmaAcik: Boolean;
+begin
+  Result := False;
+  try
+    if TFile.Exists(KaydirmaDosyasi) then
+      Result := Trim(TFile.ReadAllText(KaydirmaDosyasi)) = '1';
+  except
+    { Okunamazsa kapali sayilir. }
+  end;
+end;
+
+procedure SatirKaydirmayiAyarla(Acik: Boolean);
+var
+  Editor: TSqlEditor;
+begin
+  for Editor in GEditorler do
+    Editor.FEdit.WordWrap := Acik;
+  try
+    TFile.WriteAllText(KaydirmaDosyasi, IntToStr(Ord(Acik)));
+  except
+    { Saklanamazsa yalniz bu oturumda gecerli olur. }
+  end;
+end;
 
 function YaziBoyuDosyasi: string;
 begin
@@ -344,6 +382,8 @@ begin
   FEdit.Font.Name := 'Consolas';
   FEdit.Font.Size := EditorYaziBoyu;
   FEdit.OnMouseWheel := FareTekerlegi;
+  MenuKur;
+  FEdit.WordWrap := SatirKaydirmaAcik;
   GEditorler.Add(Self);
   FEdit.Gutter.ShowLineNumbers := True;
   FEdit.Gutter.Color := TColor($F0F0F0);
@@ -468,6 +508,58 @@ end;
 procedure TSqlEditor.AnahtarKelimeleriYukle(const Dosya, Surum: string);
 begin
   AnahtarKelimeleriOku(Dosya, Surum, FAnahtarKelimeler);
+end;
+
+procedure TSqlEditor.MenuKur;
+
+  function Ekle: TMenuItem;
+  begin
+    Result := TMenuItem.Create(FMenu);
+    Result.OnClick := MenuTik;
+    FMenu.Items.Add(Result);
+  end;
+
+begin
+  FMenu := TPopupMenu.Create(Self);
+  FMenu.OnPopup := MenuAciliyor;
+  FMiGeriAl := Ekle;
+  FMiKes := Ekle;
+  FMiKopyala := Ekle;
+  FMiYapistir := Ekle;
+  FMiHepsi := Ekle;
+  FMiKaydir := Ekle;
+  FEdit.PopupMenu := FMenu;
+end;
+
+procedure TSqlEditor.MenuAciliyor(Sender: TObject);
+begin
+  FMiGeriAl.Caption := T('MENU_GERI_AL');
+  FMiKes.Caption := T('MENU_KES_METIN');
+  FMiKopyala.Caption := T('MENU_KOPYALA');
+  FMiYapistir.Caption := T('MENU_YAPISTIR');
+  FMiHepsi.Caption := T('MENU_TUMUNU_SEC');
+  FMiKaydir.Caption := T('MENU_SATIR_KAYDIR');
+  FMiGeriAl.Enabled := FEdit.CanUndo;
+  FMiKes.Enabled := FEdit.SelAvail and not FEdit.ReadOnly;
+  FMiKopyala.Enabled := FEdit.SelAvail;
+  FMiYapistir.Enabled := FEdit.CanPaste;
+  FMiKaydir.Checked := FEdit.WordWrap;
+end;
+
+procedure TSqlEditor.MenuTik(Sender: TObject);
+begin
+  if Sender = FMiGeriAl then
+    FEdit.Undo
+  else if Sender = FMiKes then
+    FEdit.CutToClipboard
+  else if Sender = FMiKopyala then
+    FEdit.CopyToClipboard
+  else if Sender = FMiYapistir then
+    FEdit.PasteFromClipboard
+  else if Sender = FMiHepsi then
+    FEdit.SelectAll
+  else if Sender = FMiKaydir then
+    SatirKaydirmayiAyarla(not FEdit.WordWrap);
 end;
 
 procedure TSqlEditor.ImleceEkle(const Metin: string);

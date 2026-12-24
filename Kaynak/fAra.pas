@@ -6,7 +6,7 @@ interface
 
 uses
   System.SysUtils, System.Classes, Vcl.Controls, Vcl.Forms, Vcl.StdCtrls, Vcl.ExtCtrls, Vcl.ComCtrls,
-  uDil, uOnay, uBaglanti, uDDL, uAra;
+  uDil, uOnay, uBaglanti, uDDL, uAra, uUygulama;
 
 type
   TfrmAra = class(TForm)
@@ -20,6 +20,8 @@ type
     lblSayi: TLabel;
     btnAc: TButton;
     btnKapat: TButton;
+    btnKopyala: TButton;
+    procedure btnKopyalaClick(Sender: TObject);
     procedure btnAraClick(Sender: TObject);
     procedure btnAcClick(Sender: TObject);
     procedure lvSonucDblClick(Sender: TObject);
@@ -59,6 +61,8 @@ begin
     Pencere.btnKapat.Caption := T('BTN_KAPAT');
     DugmeyiYaziyaUydur(Pencere.btnAra);
     DugmeyiYaziyaUydur(Pencere.btnAc);
+    Pencere.btnKopyala.Caption := T('MENU_LISTE_KOPYALA');
+    DugmeyiYaziyaUydur(Pencere.btnKopyala);
     DugmeyiYaziyaUydur(Pencere.btnKapat);
     Pencere.lvSonuc.Columns[0].Caption := T('ARA_SUTUN_TUR');
     Pencere.lvSonuc.Columns[1].Caption := T('ARA_SUTUN_AD');
@@ -155,6 +159,11 @@ end;
 procedure TfrmAra.btnAraClick(Sender: TObject);
 begin
   Ara;
+end;
+
+procedure TfrmAra.btnKopyalaClick(Sender: TObject);
+begin
+  ListeyiPanoyaKopyala(lvSonuc);
 end;
 
 procedure TfrmAra.btnAcClick(Sender: TObject);

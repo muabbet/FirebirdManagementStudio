@@ -59,6 +59,8 @@ type
     btnFiltreKaldir: TButton;
     gridVeri: TDBGrid;
     pmVeri: TPopupMenu;
+    pmYapi: TPopupMenu;
+    miYapiKopyala: TMenuItem;
     miFEsit: TMenuItem;
     miFFarkli: TMenuItem;
     miFBuyuk: TMenuItem;
@@ -83,6 +85,8 @@ type
     dsIndeksler: TDataSource;
     dsKisitlar: TDataSource;
     dsBagimliliklar: TDataSource;
+    procedure pmYapiPopup(Sender: TObject);
+    procedure miYapiKopyalaClick(Sender: TObject);
     procedure btnDisaAktarClick(Sender: TObject);
     procedure btnKayitSayClick(Sender: TObject);
     procedure btnDuzenleClick(Sender: TObject);
@@ -1465,6 +1469,18 @@ begin
   Bag := FbAcikBaglanti(BaglantiAd);
   if (Bag <> nil) and (dsIndeksler.DataSet <> nil) then
     YapiyiYukle(Bag);
+end;
+
+procedure TTabloSekme.pmYapiPopup(Sender: TObject);
+begin
+  miYapiKopyala.Caption := T('MENU_LISTE_KOPYALA');
+end;
+
+{ Sag tiklanan yapi listesini (kolon, index, kisit, bagimlilik) panoya kopyalar. }
+procedure TTabloSekme.miYapiKopyalaClick(Sender: TObject);
+begin
+  if pmYapi.PopupComponent is TDBGrid then
+    GridListesiniKopyala(TDBGrid(pmYapi.PopupComponent));
 end;
 
 end.

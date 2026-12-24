@@ -151,6 +151,7 @@ object TabloSekme: TTabloSekme
           end
         end
         object gridKolonlar: TDBGrid
+          PopupMenu = pmYapi
           Left = 0
           Top = 0
           Width = 712
@@ -219,6 +220,7 @@ object TabloSekme: TTabloSekme
           end
         end
         object gridIndeksler: TDBGrid
+          PopupMenu = pmYapi
           Left = 0
           Top = 0
           Width = 712
@@ -272,6 +274,7 @@ object TabloSekme: TTabloSekme
           end
         end
         object gridKisitlar: TDBGrid
+          PopupMenu = pmYapi
           Left = 0
           Top = 0
           Width = 712
@@ -286,6 +289,7 @@ object TabloSekme: TTabloSekme
       object tsBagimliliklar: TTabSheet
         ImageIndex = 3
         object gridBagimliliklar: TDBGrid
+          PopupMenu = pmYapi
           Left = 0
           Top = 0
           Width = 712
@@ -524,6 +528,12 @@ object TabloSekme: TTabloSekme
   object dsBagimliliklar: TDataSource
     Left = 280
     Top = 80
+  end
+  object pmYapi: TPopupMenu
+    OnPopup = pmYapiPopup
+    object miYapiKopyala: TMenuItem
+      OnClick = miYapiKopyalaClick
+    end
   end
   object pmVeri: TPopupMenu
     OnPopup = pmVeriPopup

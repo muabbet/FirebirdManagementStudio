@@ -34,10 +34,13 @@ type
     FSiraAlan: string;
     FAzalan: Boolean;
     FDuzenleme: Boolean;
-    FMiMarkdown, FMiKolonaGit, FMiKaydaGit: TMenuItem;
+    FMiMarkdown, FMiKolonaGit, FMiKaydaGit, FMiCsv, FMiBul: TMenuItem;
+    FAranan: string;
     procedure MarkdownTik(Sender: TObject);
     procedure KolonaGitTik(Sender: TObject);
     procedure KaydaGitTik(Sender: TObject);
+    procedure CsvTik(Sender: TObject);
+    procedure BulTik(Sender: TObject);
     procedure BaslikTik(Column: TColumn);
     procedure HucreCiz(Sender: TObject; const Rect: TRect; DataCol: Integer;
       Column: TColumn; State: TGridDrawState);
@@ -60,6 +63,10 @@ type
     function KolonaGit(const Yazi: string): Boolean;
     { No. siradaki kayda gider (1'den baslar; son kayittan buyukse sona). }
     procedure KaydaGit(No: Integer);
+    { Yuklenmis satirlar (secim yoksa hepsi) Windows liste ayiracli CSV olarak panoya; satir sayisi doner. }
+    function CsvKopyala: Integer;
+    { Aktif hucreden sonraki, icinde Yazi gecen hucreye gider (yuklenmis satirlarda; sonda basa doner). }
+    function SonuctaBul(const Yazi: string): Boolean;
     { SiraAlan: sonuc zaten o kolona gore sirali geldiyse basliga ok koymak icin. }
     procedure YeniSonuc(const SiraAlan: string = ''; Azalan: Boolean = False);
     { Kayit duzeltme kipi (Asama 4d, bkz. uKayitDuzelt): hucre yazilabilir, degisen hucreler sari. }
@@ -106,6 +113,9 @@ function KolonAdlariMetni(Adlar: TStrings; const Tablo: string): string;
 const
   { Firebird bir IN listesinde en cok bu kadar deger kabul eder (5.0 oncesi). }
   IN_LISTESI_SINIRI = 1500;
+
+{ Gridin butun satirlarini basliklariyla (sekme ayrili) panoya kopyalar: tablo yapisi listeleri icin. }
+procedure GridListesiniKopyala(Grid: TDBGrid);
 
 implementation
 
@@ -449,6 +459,12 @@ end;
 
 procedure TSonucGrid.TusBas(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
+  { F3: son aranani tekrar bulur. }
+  if (Key = VK_F3) and (FAranan <> '') then
+  begin
+    SonuctaBul(FAranan);
+    Key := 0;
+  end;
   if (Key = Ord('C')) and (ssCtrl in Shift) then
   begin
     SecimiKopyala;
@@ -584,6 +600,203 @@ begin
   FMiMarkdown := Ekle(MarkdownTik);
   FMiKolonaGit := Ekle(KolonaGitTik);
   FMiKaydaGit := Ekle(KaydaGitTik);
+  FMiCsv := Ekle(CsvTik);
+  FMiBul := Ekle(BulTik);
+end;
+
+procedure TSonucGrid.CsvTik(Sender: TObject);
+begin
+  CsvKopyala;
+end;
+
+procedure TSonucGrid.BulTik(Sender: TObject);
+var
+  Yazi: string;
+begin
+  Yazi := FAranan;
+  if not InputQuery(T('SONUCTA_BUL_BASLIK'), T('SONUCTA_BUL_SORU'), Yazi) or (Yazi = '') then
+    Exit;
+  FAranan := Yazi;
+  if not SonuctaBul(Yazi) then
+    ShowMessage(T('BILGI_BULUNAMADI'));
+end;
+
+function TSonucGrid.CsvKopyala: Integer;
+var
+  Veri: TDataSet;
+  Yer: TBookmark;
+  Metin: TStringBuilder;
+  EskiKip: TFDFetchMode;
+  Ayrac: Char;
+  i, j: Integer;
+
+  procedure SatirEkle;
+  var
+    k: Integer;
+    Alan: TField;
+    Deger: string;
+  begin
+    for k := 0 to FGrid.Columns.Count - 1 do
+    begin
+      Alan := FGrid.Columns[k].Field;
+      Deger := '';
+      if (Alan <> nil) and not Alan.IsNull then
+        if Alan.IsBlob and not MemoMu(Alan) then
+          Deger := HucreMetni(Alan)
+        else
+          Deger := Alan.AsString;
+      if k > 0 then
+        Metin.Append(Ayrac);
+      Metin.Append(CsvAlani(Deger, Ayrac));
+    end;
+    Metin.Append(#13#10);
+    Inc(Result);
+  end;
+
+begin
+  Result := 0;
+  if (FGrid.DataSource = nil) or (FGrid.DataSource.DataSet = nil) or not FGrid.DataSource.DataSet.Active then
+    Exit;
+  Veri := FGrid.DataSource.DataSet;
+  Ayrac := FormatSettings.ListSeparator;
+  Metin := TStringBuilder.Create;
+  try
+    for j := 0 to FGrid.Columns.Count - 1 do
+    begin
+      if j > 0 then
+        Metin.Append(Ayrac);
+      Metin.Append(CsvAlani(FGrid.Columns[j].FieldName, Ayrac));
+    end;
+    Metin.Append(#13#10);
+    EskiKip := fmAll;
+    if Veri is TFDDataSet then
+    begin
+      EskiKip := TVeriErisim(Veri).FetchOptions.Mode;
+      TVeriErisim(Veri).FetchOptions.Mode := fmManual;
+    end;
+    Veri.DisableControls;
+    Yer := Veri.GetBookmark;
+    try
+      if FGrid.SelectedRows.Count > 0 then
+        for i := 0 to FGrid.SelectedRows.Count - 1 do
+        begin
+          Veri.Bookmark := FGrid.SelectedRows[i];
+          SatirEkle;
+        end
+      else
+      begin
+        Veri.First;
+        while not Veri.Eof do
+        begin
+          SatirEkle;
+          Veri.Next;
+        end;
+      end;
+      Veri.GotoBookmark(Yer);
+    finally
+      Veri.FreeBookmark(Yer);
+      Veri.EnableControls;
+      if Veri is TFDDataSet then
+        TVeriErisim(Veri).FetchOptions.Mode := EskiKip;
+    end;
+    if Result > 0 then
+      Clipboard.AsText := Metin.ToString;
+  finally
+    Metin.Free;
+  end;
+end;
+
+function TSonucGrid.SonuctaBul(const Yazi: string): Boolean;
+var
+  Veri: TDataSet;
+  Yer: TBookmark;
+  EskiKip: TFDFetchMode;
+  Kolon, Satir, IlkKolon: Integer;
+  Alan: TField;
+begin
+  Result := False;
+  if (Yazi = '') or (FGrid.Columns.Count = 0) or (FGrid.DataSource = nil) or (FGrid.DataSource.DataSet = nil) or
+    not FGrid.DataSource.DataSet.Active or FGrid.DataSource.DataSet.IsEmpty then
+    Exit;
+  Veri := FGrid.DataSource.DataSet;
+  EskiKip := fmAll;
+  if Veri is TFDDataSet then
+  begin
+    EskiKip := TVeriErisim(Veri).FetchOptions.Mode;
+    TVeriErisim(Veri).FetchOptions.Mode := fmManual;
+  end;
+  Veri.DisableControls;
+  Yer := Veri.GetBookmark;
+  try
+    IlkKolon := FGrid.SelectedIndex + 1;
+    { Kayit sayisi + 1 tur: basladigi satirin onceki kolonlari da aranir. }
+    for Satir := 0 to Veri.RecordCount do
+    begin
+      for Kolon := IlkKolon to FGrid.Columns.Count - 1 do
+      begin
+        Alan := FGrid.Columns[Kolon].Field;
+        if (Alan <> nil) and not Alan.IsNull and (not Alan.IsBlob or MemoMu(Alan)) and
+          ContainsText(Alan.AsString, Yazi) then
+        begin
+          FGrid.SelectedIndex := Kolon;
+          Exit(True);
+        end;
+      end;
+      IlkKolon := 0;
+      Veri.Next;
+      if Veri.Eof then
+        Veri.First;
+    end;
+    Veri.GotoBookmark(Yer);
+  finally
+    Veri.FreeBookmark(Yer);
+    Veri.EnableControls;
+    if Veri is TFDDataSet then
+      TVeriErisim(Veri).FetchOptions.Mode := EskiKip;
+  end;
+end;
+
+procedure GridListesiniKopyala(Grid: TDBGrid);
+var
+  Veri: TDataSet;
+  Yer: TBookmark;
+  Metin, Satir: string;
+  j: Integer;
+begin
+  if (Grid.DataSource = nil) or (Grid.DataSource.DataSet = nil) or not Grid.DataSource.DataSet.Active then
+    Exit;
+  Veri := Grid.DataSource.DataSet;
+  Metin := '';
+  for j := 0 to Grid.Columns.Count - 1 do
+  begin
+    if j > 0 then
+      Metin := Metin + #9;
+    Metin := Metin + Grid.Columns[j].Title.Caption;
+  end;
+  Metin := Metin + #13#10;
+  Veri.DisableControls;
+  Yer := Veri.GetBookmark;
+  try
+    Veri.First;
+    while not Veri.Eof do
+    begin
+      Satir := '';
+      for j := 0 to Grid.Columns.Count - 1 do
+      begin
+        if j > 0 then
+          Satir := Satir + #9;
+        if Grid.Columns[j].Field <> nil then
+          Satir := Satir + Grid.Columns[j].Field.DisplayText;
+      end;
+      Metin := Metin + Satir + #13#10;
+      Veri.Next;
+    end;
+    Veri.GotoBookmark(Yer);
+  finally
+    Veri.FreeBookmark(Yer);
+    Veri.EnableControls;
+  end;
+  Clipboard.AsText := Metin;
 end;
 
 procedure TSonucGrid.MenuHazirla;
@@ -600,6 +813,10 @@ begin
   FMiMarkdown.Enabled := Var_;
   FMiKolonaGit.Enabled := Var_;
   FMiKaydaGit.Enabled := Var_;
+  FMiCsv.Caption := T('MENU_CSV_KOPYALA');
+  FMiBul.Caption := T('MENU_SONUCTA_BUL');
+  FMiCsv.Enabled := Var_;
+  FMiBul.Enabled := Var_;
 end;
 
 { Markdown hucresi: satir sonlari bosluk, | kacisli. }

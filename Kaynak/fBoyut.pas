@@ -17,6 +17,8 @@ type
     lvTablo: TListView;
     pnlAlt: TPanel;
     btnKapat: TButton;
+    btnKopyala: TButton;
+    procedure btnKopyalaClick(Sender: TObject);
   public
     constructor Create(Sahip: TComponent); override;
     procedure Doldur(Bag: TAcikBaglanti);
@@ -25,6 +27,9 @@ type
 procedure BoyutPenceresiniGoster(Bag: TAcikBaglanti);
 
 implementation
+
+uses
+  uUygulama;
 
 procedure BoyutPenceresiniGoster(Bag: TAcikBaglanti);
 var
@@ -74,6 +79,9 @@ begin
   btnKapat.ModalResult := mrCancel;
   btnKapat.Cancel := True;
   btnKapat.Default := True;
+  btnKopyala := TButton.Create(Self);
+  btnKopyala.Parent := pnlAlt;
+  btnKopyala.OnClick := btnKopyalaClick;
   lvTablo := TListView.Create(Self);
   lvTablo.Parent := Self;
   lvTablo.Align := alClient;
@@ -95,6 +103,11 @@ begin
   end;
 end;
 
+procedure TfrmBoyut.btnKopyalaClick(Sender: TObject);
+begin
+  ListeyiPanoyaKopyala(lvTablo);
+end;
+
 procedure TfrmBoyut.Doldur(Bag: TAcikBaglanti);
 var
   Rapor: TBoyutRaporu;
@@ -111,6 +124,9 @@ begin
   DugmeyiYaziyaUydur(btnKapat);
   btnKapat.SetBounds(ClientWidth - btnKapat.Width - 12, 8, btnKapat.Width, 28);
   btnKapat.Anchors := [akTop, akRight];
+  btnKopyala.Caption := T('MENU_LISTE_KOPYALA');
+  DugmeyiYaziyaUydur(btnKopyala);
+  btnKopyala.SetBounds(12, 8, btnKopyala.Width, 28);
   lblNot.Caption := T('BOYUT_NOT');
   Screen.Cursor := crHourGlass;
   try

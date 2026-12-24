@@ -115,6 +115,21 @@ object frmAra: TfrmAra
       TabOrder = 0
       OnClick = btnAcClick
     end
+    object btnKopyala: TButton
+      AlignWithMargins = True
+      Left = 460
+      Top = 8
+      Width = 80
+      Height = 34
+      Margins.Left = 4
+      Margins.Top = 8
+      Margins.Right = 4
+      Margins.Bottom = 10
+      Align = alRight
+      Constraints.MinWidth = 80
+      TabOrder = 2
+      OnClick = btnKopyalaClick
+    end
   end
   object lvSonuc: TListView
     AlignWithMargins = True

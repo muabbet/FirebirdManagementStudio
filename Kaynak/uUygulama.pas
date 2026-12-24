@@ -5,6 +5,9 @@ unit uUygulama;
 
 interface
 
+uses
+  Vcl.ComCtrls;
+
 const
   { Windows gorev cubugu bu kimlikle gruplar ve ikonu buradan okur. Kimlik yeni verilince Windows'un eski (onbellekteki) ikonu atlanir. }
   UYGULAMA_KIMLIGI = 'FirebirdManagementStudio.Ana';
@@ -25,10 +28,13 @@ procedure KlasordeGoster(const Dosya: string);
 { Uzun suren bir is bitti: kullanici o sirada baska bir programdaysa gorev cubugundaki dugme yanip soner. }
 procedure ArkaPlandaysaUyar(BaslangicTik: UInt64);
 
+{ Rapor gorunumundeki listeyi basliklariyla (sekme ayrili) panoya kopyalar. }
+procedure ListeyiPanoyaKopyala(Liste: TListView);
+
 implementation
 
 uses
-  Winapi.Windows, Winapi.ShellAPI, Winapi.ShlObj, System.SysUtils, Vcl.Forms;
+  Winapi.Windows, Winapi.ShellAPI, Winapi.ShlObj, System.SysUtils, Vcl.Forms, Vcl.Clipbrd;
 
 const
   UZUN_IS_MS = 5000;
@@ -64,6 +70,29 @@ begin
   Bilgi.hwnd := Application.MainFormHandle;
   Bilgi.dwFlags := FLASHW_ALL or FLASHW_TIMERNOFG;
   FlashWindowEx(Bilgi);
+end;
+
+procedure ListeyiPanoyaKopyala(Liste: TListView);
+var
+  Metin, Satir: string;
+  i, j: Integer;
+begin
+  Metin := '';
+  for j := 0 to Liste.Columns.Count - 1 do
+  begin
+    if j > 0 then
+      Metin := Metin + #9;
+    Metin := Metin + Liste.Columns[j].Caption;
+  end;
+  Metin := Metin + #13#10;
+  for i := 0 to Liste.Items.Count - 1 do
+  begin
+    Satir := Liste.Items[i].Caption;
+    for j := 0 to Liste.Items[i].SubItems.Count - 1 do
+      Satir := Satir + #9 + Liste.Items[i].SubItems[j];
+    Metin := Metin + Satir + #13#10;
+  end;
+  Clipboard.AsText := Metin;
 end;
 
 end.

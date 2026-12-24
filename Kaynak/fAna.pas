@@ -1,4 +1,4 @@
-{ fAna.pas - Ana form: sol agac, sag sekmeler, alt sonuc alani, ust arac cubugu.
+{ fAna.pas- Ana form: sol agac, sag sekmeler, alt sonuc alani, ust arac cubugu.
   Form sadece arayuzu bilir; is uBaglanti, uMetadata, uSorgu unit'lerindedir.
 
   Agac: kokte klasorler ve kayitli baglantilar durur. Baglanti acilinca altinda yedi dal (Tablolar, View'lar,
@@ -16,7 +16,7 @@ uses
   Vcl.ImageCollection, Vcl.Clipbrd,
   uDil, uIkon, uSerit, uOnay, uBaglanti, uMetadata, uSorgu, uDDL, fBaglanti, fMetinSor, fMetadataCikar, fYedek,
   fTabloSekme, fSorguSekme, fKullanicilar, fProsedurSekme, fGeneratorDeger, uProsedur, uNesneYonet, uYetki, fYetkiler, fCokluSorgu, fTopluGuncelle, fTabloListe, fSemaFark, fHakkinda, uYonetici, uYedekPlan, fYedekPlan, fVeritabaniOzellik, fBoyut, fTabloKopya, fAktifBaglanti, fTabloTasarim, fBakim, uKlonla, uYedek, fIlerleme, fIndeksOner, uAra, fAra, uSqlDosya, uDokuman, fVeriFark, uGuncelleme, uUygulama,
-  uTetikleyiciDurum, uAciklama, uOturum, uKapatilan, uEditor, fBulDegistir, fKisayollar, fBekle;
+  System.IOUtils, System.Math, uSonDosya, uTetikleyiciDurum, uAciklama, uOturum, uKapatilan, uEditor, fBulDegistir, fKisayollar, fBekle;
 
 type
   TAgacTuru = (atKlasor, atBaglanti, atDal, atNesne);
@@ -88,6 +88,16 @@ type
     miAciklama: TMenuItem;
     miAdlariKopyala: TMenuItem;
     miAdiSorguya: TMenuItem;
+    miDigerleriniKapat: TMenuItem;
+    miSagdakileriKapat: TMenuItem;
+    miScriptKopyala: TMenuItem;
+    miDbKlasoru: TMenuItem;
+    miMesajKopyala: TMenuItem;
+    miMesajHepsi: TMenuItem;
+    miMesajTemizle: TMenuItem;
+    miMesajKaydet: TMenuItem;
+    miSonDosyalar: TMenuItem;
+    pmMesaj: TPopupMenu;
     miBagDisaAktar: TMenuItem;
     miBagIceAktar: TMenuItem;
     miSekmeSola: TMenuItem;
@@ -200,6 +210,16 @@ type
     procedure miSekmeAdlandirClick(Sender: TObject);
     procedure miAdlariKopyalaClick(Sender: TObject);
     procedure miAdiSorguyaClick(Sender: TObject);
+    procedure miDigerleriniKapatClick(Sender: TObject);
+    procedure miSagdakileriKapatClick(Sender: TObject);
+    procedure miScriptKopyalaClick(Sender: TObject);
+    procedure miDbKlasoruClick(Sender: TObject);
+    procedure miMesajKopyalaClick(Sender: TObject);
+    procedure miMesajHepsiClick(Sender: TObject);
+    procedure miMesajTemizleClick(Sender: TObject);
+    procedure miMesajKaydetClick(Sender: TObject);
+    procedure pmMesajPopup(Sender: TObject);
+    procedure miSonDosyaClick(Sender: TObject);
     procedure miBagDisaAktarClick(Sender: TObject);
     procedure miBagIceAktarClick(Sender: TObject);
     procedure miSekmeSolaClick(Sender: TObject);
@@ -304,6 +324,9 @@ type
     function BaglantiDugmesineCik(Dugme: TTreeNode): TTreeNode;
     function SeciliBaglantiDugmesi: TTreeNode;
     procedure AgaciKur;
+    function NesneScripti(Dugme: TTreeNode; out Metin: string): Boolean;
+    procedure PanelBoyutlariniYukle;
+    procedure PanelBoyutlariniKaydet;
     procedure DalIciniDoldur(Dal: TTreeNode; Bag: TAcikBaglanti);
     procedure DallariDoldur(Dugme: TTreeNode; Bag: TAcikBaglanti);
     procedure DalDoldur(Dal: TTreeNode; Ikon: Integer; Liste: TStrings);
@@ -355,7 +378,6 @@ type
     procedure SorguYapisiDegisti(Sender: TObject);
     procedure YeniSorgu(const Metin: string = ''; const Dosya: string = ''; const BaglantiAdi: string = '');
     procedure ScriptiSekmedeAc(const BaglantiAdi, Metin: string);
-    procedure SqlDosyalariniAc(const Yollar: TArray<string>);
     procedure SqlKaydet(Farkli: Boolean);
     function SekmeyiKaydetSor(Sayfa: TTabSheet): Boolean;
     procedure SekmeKapat(Sayfa: TTabSheet);
@@ -389,6 +411,10 @@ type
     procedure VeritabaniKopyala(Dugme: TTreeNode);
     procedure SorguyuCalistir;
     procedure PlaniGoster;
+  public
+     { Verilen sayfa disindaki (YalnizSag ise yalniz sagindaki) sekmeleri kapatir; her biri SekmeKapat ile. }
+    procedure SqlDosyalariniAc(const Yollar: TArray<string>);
+    procedure DigerSekmeleriKapat(Kalan: TTabSheet; YalnizSag: Boolean);
   end;
 
 var
@@ -425,6 +451,7 @@ begin
   DilListesiniDoldur;
   AgaciKur;
   YazilariYenile;
+  PanelBoyutlariniYukle;
   { Kayitli baglanti dosyasi bozuksa silinmeden yanina tasinmistir, kullanici bilgilendirilir. }
   Uyari := BozukDosyaUyarisiAl;
   if Uyari <> '' then
@@ -627,6 +654,7 @@ end;
 
 procedure TfrmAna.FormDestroy(Sender: TObject);
 begin
+  PanelBoyutlariniKaydet;
   FSerit.Free;
   FOgeler.Free;
 end;
@@ -731,6 +759,11 @@ begin
   miAciklama.Caption := T('MENU_ACIKLAMA');
   miAdlariKopyala.Caption := T('MENU_ADLARI_KOPYALA');
   miAdiSorguya.Caption := T('MENU_ADI_SORGUYA');
+  miScriptKopyala.Caption := T('MENU_SCRIPT_KOPYALA');
+  miDbKlasoru.Caption := T('MENU_DB_KLASORU');
+  miDigerleriniKapat.Caption := T('MENU_DIGERLERINI_KAPAT');
+  miSagdakileriKapat.Caption := T('MENU_SAGDAKILERI_KAPAT');
+  miSonDosyalar.Caption := T('MENU_SON_DOSYALAR');
   miBagDisaAktar.Caption := T('MENU_BAG_DISA_AKTAR');
   miBagIceAktar.Caption := T('MENU_BAG_ICE_AKTAR');
   miSekmeSola.Caption := T('MENU_SEKME_SOLA');
@@ -1898,6 +1931,7 @@ begin
       end;
     end;
     YeniSorgu(Metin, Yol);
+    SonDosyaEkle(Yol);
   end;
 end;
 
@@ -1910,7 +1944,10 @@ begin
   if Sekme = nil then
     Exit;
   if Sekme.SqlKaydet(Farkli) then
+  begin
     pcCalisma.ActivePage.Caption := Sekme.Baslik;
+    SonDosyaEkle(Sekme.Dosya);
+  end;
 end;
 
 { Tek sekme icin: kaydedilmemis degisiklik varsa Kaydet/Kaydetme/Iptal sorar (sekme once one getirilir).
@@ -2050,34 +2087,36 @@ begin
 end;
 
 { Secili nesnenin CREATE script'ini yeni bir sorgu sekmesinde acar (calistirmaz). }
-procedure TfrmAna.ScriptAc(Dugme: TTreeNode);
+function TfrmAna.NesneScripti(Dugme: TTreeNode; out Metin: string): Boolean;
 var
   Oge: TAgacOgesi;
   Bag: TAcikBaglanti;
-  Tur: TNesneTuru;
-  Script: string;
 begin
+  Result := False;
+  Metin := '';
   Oge := OgeAl(Dugme);
   Bag := FbAcikBaglanti(Oge.BaglantiAd);
   if Bag = nil then
     Exit;
-  Tur := DalTuru(Oge.DalNo);
   try
-    Script := ScriptUret(Bag, Tur, Oge.Ad);
+    Metin := ScriptUret(Bag, DalTuru(Oge.DalNo), Oge.Ad);
+    Result := True;
   except
     on E: EMetadataHatasi do
-    begin
       HataYaz(E.Message, '');
-      Exit;
-    end;
     on E: Exception do
-    begin
       HataYaz(T('ERR_DDL_ALINAMADI') + ' ' + HataMetniniCevir(E), E.Message);
-      Exit;
-    end;
   end;
+end;
+
+procedure TfrmAna.ScriptAc(Dugme: TTreeNode);
+var
+  Script: string;
+begin
+  if not NesneScripti(Dugme, Script) then
+    Exit;
   YeniSorgu(Script);
-  MesajYaz(TF('MSG_SCRIPT_URETILDI', [Oge.Ad]));
+  MesajYaz(TF('MSG_SCRIPT_URETILDI', [OgeAl(Dugme).Ad]));
 end;
 
 { Tablonun ornek SELECT / INSERT / UPDATE / DELETE komutunu yeni sorgu sekmesinde acar (calistirmaz). }
@@ -3674,6 +3713,7 @@ var
   Dugme: TTreeNode;
   Tur: TAgacTuru;
   Bos, Acik, Uretilebilir: Boolean;
+  Tanim: TBaglantiTanimi;
 begin
   Nokta := tvNesneler.ScreenToClient(Mouse.CursorPos);
   if PtInRect(tvNesneler.ClientRect, Nokta) then
@@ -3741,6 +3781,10 @@ begin
   miBagIceAktar.Visible := Bos;
   miAdiSorguya.Visible := (not Bos) and (Tur = atNesne) and (AktifSorguSekmesi <> nil) and
     SameText(AktifSorguSekmesi.BaglantiAd, OgeAl(Dugme).BaglantiAd);
+  miScriptKopyala.Visible := Uretilebilir;
+  miDbKlasoru.Visible := (not Bos) and (Tur = atBaglanti) and KayitliBaglantiBul(OgeAl(Dugme).BaglantiAd, Tanim) and
+    (SameText(Tanim.Sunucu, 'localhost') or (Tanim.Sunucu = '127.0.0.1') or (Tanim.Sunucu = '')) and
+    FileExists(Tanim.VeritabaniYolu);
   miAdlariKopyala.Visible := (not Bos) and (Tur = atDal) and Acik and (Dugme.Count > 0);
   miTablosunuAc.Visible := (not Bos) and (Tur = atNesne) and (OgeAl(Dugme).DalNo = DAL_TETIKLEYICI) and
     not OgeAl(Dugme).Duzenlenemez;
@@ -4267,6 +4311,134 @@ begin
   memSonuc.Lines.Add(TF('MSG_BAG_ICE_AKTARILDI', [Length(Eklenen)]));
 end;
 
+procedure TfrmAna.DigerSekmeleriKapat(Kalan: TTabSheet; YalnizSag: Boolean);
+var
+  i: Integer;
+begin
+  if Kalan = nil then
+    Exit;
+  { Sondan basa: kapatilan sayfa oncekilerin sirasini degistirmez. Iptal edilen sekme acik kalir. }
+  for i := pcCalisma.PageCount - 1 downto 0 do
+    if (pcCalisma.Pages[i] <> Kalan) and (not YalnizSag or (i > Kalan.PageIndex)) then
+      SekmeKapat(pcCalisma.Pages[i]);
+  pcCalisma.ActivePage := Kalan;
+  DurumuGuncelle;
+end;
+
+procedure TfrmAna.miDigerleriniKapatClick(Sender: TObject);
+begin
+  if OnayIste(T('SEKME_DIGER_SOR')) then
+    DigerSekmeleriKapat(pcCalisma.ActivePage, False);
+end;
+
+procedure TfrmAna.miSagdakileriKapatClick(Sender: TObject);
+begin
+  if OnayIste(T('SEKME_DIGER_SOR')) then
+    DigerSekmeleriKapat(pcCalisma.ActivePage, True);
+end;
+
+procedure TfrmAna.miSonDosyaClick(Sender: TObject);
+begin
+  SqlDosyalariniAc([TMenuItem(Sender).Hint]);
+end;
+
+procedure TfrmAna.miScriptKopyalaClick(Sender: TObject);
+var
+  Metin: string;
+begin
+  if (tvNesneler.Selected = nil) or not NesneScripti(tvNesneler.Selected, Metin) then
+    Exit;
+  Clipboard.AsText := Metin;
+  MesajYaz(TF('MSG_SCRIPT_KOPYALANDI', [OgeAl(tvNesneler.Selected).Ad]));
+end;
+
+procedure TfrmAna.miDbKlasoruClick(Sender: TObject);
+var
+  Tanim: TBaglantiTanimi;
+begin
+  if (tvNesneler.Selected <> nil) and KayitliBaglantiBul(OgeAl(tvNesneler.Selected).BaglantiAd, Tanim) then
+    KlasordeGoster(Tanim.VeritabaniYolu);
+end;
+
+procedure TfrmAna.pmMesajPopup(Sender: TObject);
+begin
+  miMesajKopyala.Caption := T('MENU_KOPYALA');
+  miMesajHepsi.Caption := T('MENU_TUMUNU_SEC');
+  miMesajTemizle.Caption := T('MENU_MESAJ_TEMIZLE');
+  miMesajKaydet.Caption := T('MENU_MESAJ_KAYDET');
+  miMesajKopyala.Enabled := memSonuc.SelLength > 0;
+  miMesajTemizle.Enabled := memSonuc.Lines.Count > 0;
+  miMesajKaydet.Enabled := memSonuc.Lines.Count > 0;
+end;
+
+procedure TfrmAna.miMesajKopyalaClick(Sender: TObject);
+begin
+  memSonuc.CopyToClipboard;
+end;
+
+procedure TfrmAna.miMesajHepsiClick(Sender: TObject);
+begin
+  memSonuc.SelectAll;
+end;
+
+procedure TfrmAna.miMesajTemizleClick(Sender: TObject);
+begin
+  memSonuc.Clear;
+end;
+
+procedure TfrmAna.miMesajKaydetClick(Sender: TObject);
+var
+  Pencere: TSaveDialog;
+begin
+  Pencere := TSaveDialog.Create(nil);
+  try
+    Pencere.Title := T('MENU_MESAJ_KAYDET');
+    Pencere.Filter := 'TXT|*.txt';
+    Pencere.DefaultExt := 'txt';
+    Pencere.FileName := 'mesajlar.txt';
+    Pencere.Options := Pencere.Options + [ofOverwritePrompt];
+    if Pencere.Execute then
+      try
+        memSonuc.Lines.SaveToFile(Pencere.FileName, TEncoding.UTF8);
+      except
+        on E: Exception do
+          UyariGoster(E.Message);
+      end;
+  finally
+    Pencere.Free;
+  end;
+end;
+
+{ Sol agacin genisligi ve mesaj alaninin yuksekligi bir sonraki acilista ayni kalir (panel.txt: "270;150"). }
+procedure TfrmAna.PanelBoyutlariniKaydet;
+begin
+  try
+    TFile.WriteAllText(TPath.Combine(UygulamaVeriKlasoru, 'panel.txt'),
+      Format('%d;%d', [pnlSol.Width, memSonuc.Height]));
+  except
+    { Saklanamazsa varsayilan boyutlarla acilir. }
+  end;
+end;
+
+procedure TfrmAna.PanelBoyutlariniYukle;
+var
+  Parcalar: TArray<string>;
+  Dosya: string;
+begin
+  try
+    Dosya := TPath.Combine(UygulamaVeriKlasoru, 'panel.txt');
+    if not TFile.Exists(Dosya) then
+      Exit;
+    Parcalar := Trim(TFile.ReadAllText(Dosya)).Split([';']);
+    if Length(Parcalar) <> 2 then
+      Exit;
+    pnlSol.Width := EnsureRange(StrToIntDef(Parcalar[0], pnlSol.Width), 150, 900);
+    memSonuc.Height := EnsureRange(StrToIntDef(Parcalar[1], memSonuc.Height), 60, 600);
+  except
+    { Bozuk dosya varsayilan boyutlarla gecilir. }
+  end;
+end;
+
 procedure TfrmAna.miTumSekmeleriKapatClick(Sender: TObject);
 begin
   TumSekmeleriKapat;
@@ -4276,6 +4448,8 @@ end;
 procedure TfrmAna.pmSekmePopup(Sender: TObject);
 var
   Sayfa: TTabSheet;
+  Yol: string;
+  Oge: TMenuItem;
 begin
   Sayfa := pcCalisma.ActivePage;
   miSekmeKapat.Enabled := Sayfa <> nil;
@@ -4286,6 +4460,21 @@ begin
   miSekmeSaga.Enabled := (Sayfa <> nil) and (Sayfa.PageIndex < pcCalisma.PageCount - 1);
   miSekmeKlasor.Visible := (Sayfa <> nil) and (SorguSekmeAl(Sayfa) <> nil) and (SorguSekmeAl(Sayfa).Dosya <> '');
   miTumSekmeleriKapat.Enabled := pcCalisma.PageCount > 0;
+  miDigerleriniKapat.Enabled := pcCalisma.PageCount > 1;
+  miSagdakileriKapat.Enabled := (Sayfa <> nil) and (Sayfa.PageIndex < pcCalisma.PageCount - 1);
+  { Son dosyalar alt menusu her acilista yeniden kurulur; dosya acmak icin baglanti secili olmali. }
+  miSonDosyalar.Clear;
+  if SeciliBaglantiDugmesi <> nil then
+    for Yol in SonDosyalar do
+    begin
+      Oge := TMenuItem.Create(miSonDosyalar);
+      Oge.Caption := StringReplace(Yol, '&', '&&', [rfReplaceAll]);
+      Oge.Hint := Yol;
+      Oge.AutoHotkeys := maManual;
+      Oge.OnClick := miSonDosyaClick;
+      miSonDosyalar.Add(Oge);
+    end;
+  miSonDosyalar.Enabled := miSonDosyalar.Count > 0;
   miSekmeYenile.Enabled := (Sayfa <> nil) and
     ((SekmeAl(Sayfa) <> nil) or (ListeSekmeAl(Sayfa) <> nil) or (KullanicilarAl(Sayfa) <> nil));
 end;

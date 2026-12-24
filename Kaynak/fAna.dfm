@@ -170,8 +170,26 @@ object frmAna: TfrmAna
       Height = 150
       Align = alBottom
       ReadOnly = True
+      PopupMenu = pmMesaj
       ScrollBars = ssVertical
       TabOrder = 1
+    end
+  end
+  object pmMesaj: TPopupMenu
+    OnPopup = pmMesajPopup
+    Left = 40
+    Top = 500
+    object miMesajKopyala: TMenuItem
+      OnClick = miMesajKopyalaClick
+    end
+    object miMesajHepsi: TMenuItem
+      OnClick = miMesajHepsiClick
+    end
+    object miMesajTemizle: TMenuItem
+      OnClick = miMesajTemizleClick
+    end
+    object miMesajKaydet: TMenuItem
+      OnClick = miMesajKaydetClick
     end
   end
   object icIkonlar: TImageCollection
@@ -269,6 +287,12 @@ object frmAna: TfrmAna
     object miTabloBosalt: TMenuItem
       OnClick = miTabloBosaltClick
     end
+    object miScriptKopyala: TMenuItem
+      OnClick = miScriptKopyalaClick
+    end
+    object miDbKlasoru: TMenuItem
+      OnClick = miDbKlasoruClick
+    end
     object miAdiSorguya: TMenuItem
       OnClick = miAdiSorguyaClick
     end
@@ -339,6 +363,14 @@ object frmAna: TfrmAna
     end
     object miSekmeSaga: TMenuItem
       OnClick = miSekmeSagaClick
+    end
+    object miDigerleriniKapat: TMenuItem
+      OnClick = miDigerleriniKapatClick
+    end
+    object miSagdakileriKapat: TMenuItem
+      OnClick = miSagdakileriKapatClick
+    end
+    object miSonDosyalar: TMenuItem
     end
     object miSekmeAdlandir: TMenuItem
       OnClick = miSekmeAdlandirClick
