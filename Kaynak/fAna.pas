@@ -16,10 +16,10 @@ uses
   Vcl.ImageCollection, Vcl.Clipbrd,
   uDil, uIkon, uSerit, uOnay, uBaglanti, uMetadata, uSorgu, uDDL, fBaglanti, fMetinSor, fMetadataCikar, fYedek,
   fTabloSekme, fSorguSekme, fKullanicilar, fProsedurSekme, fGeneratorDeger, uProsedur, uNesneYonet, uYetki, fYetkiler, fCokluSorgu, fTopluGuncelle, fTabloListe, fSemaFark, fHakkinda, uYonetici, uYedekPlan, fYedekPlan, fVeritabaniOzellik, fBoyut, fTabloKopya, fAktifBaglanti, fTabloTasarim, fBakim, uKlonla, uYedek, fIlerleme, fIndeksOner, uAra, fAra, uSqlDosya, uDokuman, fVeriFark, uGuncelleme, uUygulama,
-  System.IOUtils, System.Math, uSonDosya, uTetikleyiciDurum, uAciklama, uOturum, uKapatilan, uEditor, fBulDegistir, fKisayollar, fBekle;
+  System.IOUtils, System.Math, fHizliAc, uSonDosya, uTetikleyiciDurum, uAciklama, uOturum, uKapatilan, uEditor, fBulDegistir, fKisayollar, fBekle;
 
 type
-  TAgacTuru = (atKlasor, atBaglanti, atDal, atNesne);
+  TAgacTuru = (atKlasor, atBaglanti, atDal, atNesne, atKolon);
 
   { Dalin icindeki bir nesne: agacta gorunen yazi (tetikleyicide tablo adiyla), asil ad ve ikon. }
   TDalNesnesi = record
@@ -42,6 +42,8 @@ type
     Duzenlenemez: Boolean;
     { Yalniz baglanti dugumunde: canli veritabani (agacta kirmizi). }
     Canli: Boolean;
+    { Yalniz baglanti dugumunde: secilen renk (0 = yok). }
+    RenkNo: Integer;
     { Yalniz dal dugumunde: sunucudan okunan tum nesneler. Agac suzgeci bunlardan adi uyanlari gosterir
       (suzgec degisince sunucuya gidilmez). }
     Tumu: TArray<TDalNesnesi>;
@@ -229,10 +231,12 @@ type
     procedure miYolKopyalaClick(Sender: TObject);
     procedure btnAgacDaraltClick(Sender: TObject);
     procedure btnKisayollarClick(Sender: TObject);
+    procedure btnHizliAcClick(Sender: TObject);
     procedure DugumuAc(Dugme: TTreeNode);
     procedure pmSekmePopup(Sender: TObject);
     procedure tvNesnelerMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
     procedure tvNesnelerKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure tvNesnelerExpanding(Sender: TObject; Node: TTreeNode; var AllowExpansion: Boolean);
     procedure edtSuzgecChange(Sender: TObject);
     procedure edtSuzgecKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure pcCalismaMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
@@ -258,6 +262,9 @@ type
     btnTumKapat: TSeritDugmesi;
     btnAgacDaralt: TSeritDugmesi;
     btnKisayollar: TSeritDugmesi;
+    btnHizliAc: TSeritDugmesi;
+    FRenkSeridi: TPanel;
+    FMiSekmeSabitle: TMenuItem;
     btnCalistir: TSeritDugmesi;
     btnIslemBaslat: TSeritDugmesi;
     btnCommit: TSeritDugmesi;
@@ -325,6 +332,13 @@ type
     function SeciliBaglantiDugmesi: TTreeNode;
     procedure AgaciKur;
     function NesneScripti(Dugme: TTreeNode; out Metin: string): Boolean;
+    function SurukleMetni(Kaynak: TObject): string;
+    function SekmeBaglantisi(Sayfa: TTabSheet): string;
+    procedure RenkSeridiniGuncelle;
+    procedure IgneleriYaz;
+    procedure miSekmeSabitleClick(Sender: TObject);
+    procedure SekmeSabitle(Sayfa: TTabSheet);
+    procedure EditordenNesneAc(const Ad: string);
     procedure PanelBoyutlariniYukle;
     procedure PanelBoyutlariniKaydet;
     procedure DalIciniDoldur(Dal: TTreeNode; Bag: TAcikBaglanti);
@@ -389,6 +403,10 @@ type
     procedure TabloKomutAc(Dugme: TTreeNode; Tur: TTabloKomutTuru);
     procedure ProsedurCagriAc(Dugme: TTreeNode);
     procedure ViewVerisiAc(Dugme: TTreeNode);
+    procedure ViewVerisiniAc(const BaglantiAd, Ad: string);
+    { Adi ve dali bilinen nesneyi acar: tablo sekmede, view verisiyle, digerleri duzenleme sekmesinde. }
+    procedure NesneAc(const BaglantiAd, Ad: string; DalNo: Integer);
+    function AcilabilirNesneler: TArray<THizliOge>;
     procedure NesneAdiniKopyala(Dugme: TTreeNode);
     function ProsedurSekmeAl(Sayfa: TTabSheet): TProsedurSekme;
     function AktifProsedurSekmesi: TProsedurSekme;
@@ -434,6 +452,8 @@ const
   DAL_ISTISNA = 5;
   DAL_GENERATOR = 6;
   DAL_SAYISI = 7;
+  { Sabitlenmis sekme basliginin onundeki isaret. }
+  IGNE = #$25CF' ';
 
 procedure TfrmAna.FormCreate(Sender: TObject);
 var
@@ -443,6 +463,20 @@ begin
   { Editorde Ctrl+F / Ctrl+H bu pencereyi acar (editor formu bilmez). }
   uEditor.BulDegistirGoster := fBulDegistir.BulDegistirGoster;
   uSorgu.SorguBekleyici := fBekle.BekleyerekCalistir;
+  uEditor.SurukleMetni := SurukleMetni;
+  uEditor.NesneyiAc := EditordenNesneAc;
+  { Baglanti rengi seridi ve sekme menusunde "Sabitle". }
+  FRenkSeridi := TPanel.Create(Self);
+  FRenkSeridi.Parent := pnlSag;
+  FRenkSeridi.Visible := False;
+  FRenkSeridi.Height := 4;
+  FRenkSeridi.Align := alTop;
+  FRenkSeridi.BevelOuter := bvNone;
+  FRenkSeridi.ParentBackground := False;
+  FRenkSeridi.StyleElements := [];
+  FMiSekmeSabitle := TMenuItem.Create(Self);
+  FMiSekmeSabitle.OnClick := miSekmeSabitleClick;
+  pmSekme.Items.Add(FMiSekmeSabitle);
   FAyrintiAcik := True;
   OnCloseQuery := FormKapanirken;
   DilYukle(SonKullanilanDil);
@@ -701,6 +735,7 @@ begin
   btnBoyut := FSerit.Ekle('GRUP_YONETIM', 'BTN_BOYUT', IKON_VERITABANI, btnBoyutClick);
   btnKullanicilar.ShowHint := True;
   btnAyrinti := FSerit.Ekle('GRUP_GORUNUM', 'BTN_AYRINTI_KAPAT', IKON_VIEW, btnAyrintiClick);
+  btnHizliAc := FSerit.Ekle('GRUP_GORUNUM', 'BTN_HIZLI_AC', IKON_TABLO, btnHizliAcClick);
   btnAgacDaralt := FSerit.Ekle('GRUP_GORUNUM', 'BTN_AGAC_DARALT', IKON_KLASOR, btnAgacDaraltClick);
   btnKisayollar := FSerit.Ekle('GRUP_GORUNUM', 'BTN_KISAYOLLAR', IKON_PLAN, btnKisayollarClick);
   btnTumKapat := FSerit.Ekle('GRUP_GORUNUM', 'BTN_TUM_KAPAT', IKON_KAPAT, btnTumKapatClick);
@@ -1042,7 +1077,10 @@ begin
   btnKlonla.Enabled := (tvNesneler.Selected <> nil) and (OgeAl(tvNesneler.Selected).Tur = atBaglanti);
   btnYenile.Enabled := Bag <> nil;
   btnYeniSorgu.Enabled := Bag <> nil;
+  btnHizliAc.Enabled := Length(FbAcikBaglantiAdlari) > 0;
   btnCalistir.Enabled := AktifSorguSekmesi <> nil;
+  IgneleriYaz;
+  RenkSeridiniGuncelle;
   { Pencere basligi: uygulama adi + acik sekmenin basligi. }
   if pcCalisma.ActivePage <> nil then
     Caption := T('APP_BASLIK') + ' - ' + pcCalisma.ActivePage.Caption
@@ -1186,7 +1224,82 @@ procedure TfrmAna.CanliIsaretiniOku(Dugme: TTreeNode);
 var
   Tanim: TBaglantiTanimi;
 begin
-  OgeAl(Dugme).Canli := KayitliBaglantiBul(OgeAl(Dugme).BaglantiAd, Tanim) and Tanim.Canli;
+  OgeAl(Dugme).Canli := False;
+  OgeAl(Dugme).RenkNo := 0;
+  if KayitliBaglantiBul(OgeAl(Dugme).BaglantiAd, Tanim) then
+  begin
+    OgeAl(Dugme).Canli := Tanim.Canli;
+    OgeAl(Dugme).RenkNo := Tanim.Renk;
+  end;
+end;
+
+{ Sekmenin bagli oldugu kayitli baglantinin adi; birden fazla veritabanli sekmelerde bos. }
+function TfrmAna.SekmeBaglantisi(Sayfa: TTabSheet): string;
+begin
+  Result := '';
+  if Sayfa = nil then
+    Exit;
+  if SekmeAl(Sayfa) <> nil then
+    Result := SekmeAl(Sayfa).BaglantiAd
+  else if SorguSekmeAl(Sayfa) <> nil then
+    Result := SorguSekmeAl(Sayfa).BaglantiAd
+  else if ProsedurSekmeAl(Sayfa) <> nil then
+    Result := ProsedurSekmeAl(Sayfa).BaglantiAd
+  else if ListeSekmeAl(Sayfa) <> nil then
+    Result := ListeSekmeAl(Sayfa).BaglantiAd
+  else if KullanicilarAl(Sayfa) <> nil then
+    Result := KullanicilarAl(Sayfa).BaglantiAd;
+end;
+
+{ Sekmelerin ustundeki ince serit: acik sekmenin baglantisina renk verilmisse o renkte gorunur. }
+procedure TfrmAna.RenkSeridiniGuncelle;
+var
+  Tanim: TBaglantiTanimi;
+  Ad: string;
+  Renk: Integer;
+begin
+  if FRenkSeridi = nil then
+    Exit;
+  Renk := 0;
+  Ad := SekmeBaglantisi(pcCalisma.ActivePage);
+  if (Ad <> '') and KayitliBaglantiBul(Ad, Tanim) then
+    Renk := BaglantiRengi(Tanim.Renk);
+  FRenkSeridi.Visible := Renk <> 0;
+  if Renk <> 0 then
+    FRenkSeridi.Color := TColor(Renk);
+end;
+
+{ Sabitlenmis sekmelerin (Tag = 1) basliginda nokta isareti durur; baslik yeniden yazilinca geri konur. }
+procedure TfrmAna.IgneleriYaz;
+var
+  i: Integer;
+  Sayfa: TTabSheet;
+  Yazi: string;
+begin
+  for i := 0 to pcCalisma.PageCount - 1 do
+  begin
+    Sayfa := pcCalisma.Pages[i];
+    Yazi := Sayfa.Caption;
+    if Yazi.StartsWith(IGNE) then
+      Delete(Yazi, 1, Length(IGNE));
+    if Sayfa.Tag = 1 then
+      Yazi := IGNE + Yazi;
+    if Yazi <> Sayfa.Caption then
+      Sayfa.Caption := Yazi;
+  end;
+end;
+
+procedure TfrmAna.miSekmeSabitleClick(Sender: TObject);
+begin
+  SekmeSabitle(pcCalisma.ActivePage);
+end;
+
+procedure TfrmAna.SekmeSabitle(Sayfa: TTabSheet);
+begin
+  if Sayfa = nil then
+    Exit;
+  Sayfa.Tag := 1 - Sayfa.Tag;
+  IgneleriYaz;
 end;
 
 { Klasor adlari butun agacta tektir; klasor kokte de bir klasorun icinde de olabilir. }
@@ -1326,6 +1439,9 @@ begin
       OgeBagla(Dugme, Nesne.Ikon, atNesne, OgeAl(Dal).BaglantiAd, Nesne.Ad, OgeAl(Dal).DalNo);
       OgeAl(Dugme).Pasif := Nesne.Pasif;
       OgeAl(Dugme).Duzenlenemez := Nesne.Duzenlenemez;
+      { Tablo ve view acilabilir: kolonlar ilk acilista okunur (tvNesnelerExpanding). }
+      if OgeAl(Dal).DalNo in [DAL_TABLO, DAL_VIEW] then
+        Dugme.HasChildren := True;
     end;
 end;
 
@@ -1360,6 +1476,65 @@ begin
     Dallar.Free;
   end;
   AgacYazilariniYenile;
+end;
+
+{ Tablo ya da view ilk acilirken kolonlari sunucudan okunur ve altina yazilir: ad, tip (ya da domain), PK, NOT NULL. }
+procedure TfrmAna.tvNesnelerExpanding(Sender: TObject; Node: TTreeNode; var AllowExpansion: Boolean);
+var
+  Oge: TAgacOgesi;
+  Bag: TAcikBaglanti;
+  Kolon: TKolonBilgisi;
+  Kisit: TKisitBilgisi;
+  Dugme: TTreeNode;
+  Anahtarlar: TStringList;
+  Yazi, Ek, Ad: string;
+begin
+  Oge := OgeAl(Node);
+  if (Oge = nil) or (Oge.Tur <> atNesne) or not (Oge.DalNo in [DAL_TABLO, DAL_VIEW]) or (Node.Count > 0) then
+    Exit;
+  Bag := FbAcikBaglanti(Oge.BaglantiAd);
+  if Bag = nil then
+  begin
+    AllowExpansion := False;
+    Exit;
+  end;
+  Anahtarlar := TStringList.Create;
+  try
+    try
+      if Oge.DalNo = DAL_TABLO then
+        for Kisit in KisitlariOku(Bag, Oge.Ad) do
+          if Kisit.Tur = ktBirincil then
+            for Ad in Kisit.Kolonlar do
+              Anahtarlar.Add(Ad);
+      for Kolon in KolonlariOku(Bag, Oge.Ad) do
+      begin
+        if Kolon.Hesaplanan <> '' then
+          Yazi := T('AGAC_HESAPLANAN')
+        else if Kolon.Domain <> '' then
+          Yazi := Kolon.Domain
+        else
+          Yazi := Kolon.Tip;
+        Ek := '';
+        if Anahtarlar.IndexOf(Kolon.Ad) >= 0 then
+          Ek := Ek + ', PK';
+        if Kolon.BosOlmaz then
+          Ek := Ek + ', NOT NULL';
+        Dugme := tvNesneler.Items.AddChild(Node, Kolon.Ad + '  (' + Yazi + Ek + ')');
+        OgeBagla(Dugme, IKON_GENERATOR, atKolon, Oge.BaglantiAd, Kolon.Ad, Oge.DalNo);
+      end;
+    except
+      on E: Exception do
+      begin
+        HataYaz(T('ERR_METADATA'), E.Message);
+        AllowExpansion := False;
+      end;
+    end;
+    { Kolonu olmayan (ya da okunamayan) nesnede arti isareti kalkar. }
+    if Node.Count = 0 then
+      Node.HasChildren := False;
+  finally
+    Anahtarlar.Free;
+  end;
 end;
 
 procedure TfrmAna.edtSuzgecChange(Sender: TObject);
@@ -2181,21 +2356,107 @@ end;
 { View'a cift tik: ilk 100 satir yeni sorgu sekmesinde calisir (yalniz okuyan SELECT; filtre satiri ve Disa aktar hazir).
   Tablo sekmesi acilmaz, cunku oradaki Duzenle/Sil/kolon dugmeleri view'da anlamsiz. }
 procedure TfrmAna.ViewVerisiAc(Dugme: TTreeNode);
+begin
+  ViewVerisiniAc(OgeAl(Dugme).BaglantiAd, OgeAl(Dugme).Ad);
+end;
+
+procedure TfrmAna.ViewVerisiniAc(const BaglantiAd, Ad: string);
 var
-  Oge: TAgacOgesi;
   Bag: TAcikBaglanti;
   Sekme: TSorguSekme;
 begin
-  Oge := OgeAl(Dugme);
-  Bag := FbAcikBaglanti(Oge.BaglantiAd);
+  Bag := FbAcikBaglanti(BaglantiAd);
   if Bag = nil then
     Exit;
-  YeniSorgu(ViewVeriSql(Bag, Oge.Ad), '', Oge.BaglantiAd);
+  YeniSorgu(ViewVeriSql(Bag, Ad), '', BaglantiAd);
   Sekme := SorguSekmeAl(pcCalisma.ActivePage);
   if Sekme = nil then
     Exit;
-  MesajYaz(TF('MSG_VIEW_ACILDI', [Oge.Ad]));
+  MesajYaz(TF('MSG_VIEW_ACILDI', [Ad]));
   Sekme.Calistir;
+end;
+
+procedure TfrmAna.NesneAc(const BaglantiAd, Ad: string; DalNo: Integer);
+begin
+  if DalNo = DAL_TABLO then
+    TabloSekmesiAc(BaglantiAd, Ad)
+  else if DalNo = DAL_VIEW then
+    ViewVerisiniAc(BaglantiAd, Ad)
+  else
+    NesneDuzenleSekmesiAc(BaglantiAd, Ad, DalTuru(DalNo));
+end;
+
+{ Acik baglantilarin agacta okunmus tablo, view, prosedur, tetikleyici ve exception'lari (agac suzgecinden bagimsiz). }
+function TfrmAna.AcilabilirNesneler: TArray<THizliOge>;
+const
+  DAL_ADLARI: array[0..DAL_SAYISI - 1] of string = (
+    'AGAC_TABLOLAR', 'AGAC_VIEWLAR', 'AGAC_PROSEDURLER', 'AGAC_TETIKLEYICILER', 'AGAC_DOMAINLER',
+    'AGAC_ISTISNALAR', 'AGAC_GENERATORLER');
+var
+  Liste: TList<THizliOge>;
+  Oge: THizliOge;
+  Dal: TAgacOgesi;
+  Nesne: TDalNesnesi;
+  i: Integer;
+begin
+  Liste := TList<THizliOge>.Create;
+  try
+    for i := 0 to tvNesneler.Items.Count - 1 do
+    begin
+      Dal := OgeAl(tvNesneler.Items[i]);
+      if (Dal = nil) or (Dal.Tur <> atDal) or not (Dal.DalNo in [DAL_TABLO, DAL_VIEW, DAL_PROSEDUR, DAL_TETIKLEYICI,
+        DAL_ISTISNA]) then
+        Continue;
+      for Nesne in Dal.Tumu do
+      begin
+        if Nesne.Duzenlenemez then
+          Continue;
+        Oge.BaglantiAd := Dal.BaglantiAd;
+        Oge.Ad := Nesne.Ad;
+        Oge.DalNo := Dal.DalNo;
+        Oge.Yazi := Nesne.Ad + '  -  ' + T(DAL_ADLARI[Dal.DalNo]) + '  [' + Dal.BaglantiAd + ']';
+        Liste.Add(Oge);
+      end;
+    end;
+    Result := Liste.ToArray;
+  finally
+    Liste.Free;
+  end;
+end;
+
+{ Editorde F12: imlecteki ad, sekmenin baglantisindaki nesneler icinde aranir (once tablo ve view). Tirnaksiz ad
+  buyuk kucuk harf ayirmaz. }
+procedure TfrmAna.EditordenNesneAc(const Ad: string);
+var
+  Baglanti, Aranan: string;
+  Oge: THizliOge;
+begin
+  if AktifSorguSekmesi <> nil then
+    Baglanti := AktifSorguSekmesi.BaglantiAd
+  else if AktifProsedurSekmesi <> nil then
+    Baglanti := AktifProsedurSekmesi.BaglantiAd
+  else
+    Exit;
+  if (Length(Ad) > 1) and (Ad[1] = '"') then
+    Aranan := Copy(Ad, 2, Length(Ad) - 2)
+  else
+    Aranan := UpperCase(Ad);
+  { Liste dal sirasiyla (once tablolar) gelir: ilk eslesme dogru olandir. }
+  for Oge in AcilabilirNesneler do
+    if SameText(Oge.BaglantiAd, Baglanti) and (Oge.Ad = Aranan) then
+    begin
+      NesneAc(Baglanti, Oge.Ad, Oge.DalNo);
+      Exit;
+    end;
+  MesajYaz(TF('MSG_NESNE_YOK', [Ad]));
+end;
+
+procedure TfrmAna.btnHizliAcClick(Sender: TObject);
+var
+  Secim: THizliOge;
+begin
+  if HizliAcSec(AcilabilirNesneler, Secim) then
+    NesneAc(Secim.BaglantiAd, Secim.Ad, Secim.DalNo);
 end;
 
 { Agacta Ctrl+C: secili nesnenin adi panoya (SQL'de gerekiyorsa tirnakli). Baglanti, klasor ve dalda bir sey yapmaz. }
@@ -2206,7 +2467,7 @@ var
   Ad: string;
 begin
   Oge := OgeAl(Dugme);
-  if (Oge = nil) or (Oge.Tur <> atNesne) then
+  if (Oge = nil) or not (Oge.Tur in [atNesne, atKolon]) then
     Exit;
   Bag := FbAcikBaglanti(Oge.BaglantiAd);
   if Bag = nil then
@@ -3500,6 +3761,18 @@ begin
     Key := 0;
     PlaniGoster;
   end
+  else if (Key = Ord('R')) and (Shift = [ssCtrl]) and (AktifSorguSekmesi <> nil) then
+  begin
+    { Ctrl+R: sorgu sekmesinde sonuc alanini gizler / gosterir. }
+    Key := 0;
+    AktifSorguSekmesi.SonucuGizleGoster;
+  end
+  else if (Key = Ord('P')) and (Shift = [ssCtrl]) and btnHizliAc.Enabled then
+  begin
+    { Ctrl+P: hizli nesne acma. }
+    Key := 0;
+    btnHizliAcClick(nil);
+  end
   else if (Key = Ord('T')) and (Shift = [ssCtrl]) and btnYeniSorgu.Enabled then
   begin
     { Ctrl+T: yeni sorgu sekmesi. }
@@ -3615,6 +3888,8 @@ procedure TfrmAna.tvNesnelerCustomDrawItem(Sender: TCustomTreeView; Node: TTreeN
 begin
   if (OgeAl(Node) <> nil) and OgeAl(Node).Pasif and not (cdsSelected in State) then
     Sender.Canvas.Font.Color := clGrayText;
+  if (OgeAl(Node) <> nil) and (BaglantiRengi(OgeAl(Node).RenkNo) <> 0) and not (cdsSelected in State) then
+    Sender.Canvas.Font.Color := TColor(BaglantiRengi(OgeAl(Node).RenkNo));
   if (OgeAl(Node) <> nil) and OgeAl(Node).Canli and not (cdsSelected in State) then
     Sender.Canvas.Font.Color := clRed;
 end;
@@ -3652,7 +3927,8 @@ begin
   if Button <> mbLeft then
     Exit;
   Dugme := tvNesneler.GetNodeAt(X, Y);
-  if (Dugme <> nil) and (OgeAl(Dugme).Tur in [atBaglanti, atKlasor]) then
+  { Nesne ve kolon adi editore suruklenir; baglanti ve klasor klasore tasinir. }
+  if (Dugme <> nil) and (OgeAl(Dugme).Tur in [atBaglanti, atKlasor, atNesne, atKolon]) then
   begin
     FSurukleNode := Dugme;
     tvNesneler.BeginDrag(False, 5);
@@ -3667,7 +3943,7 @@ var
   Hedef: TTreeNode;
 begin
   Accept := False;
-  if (Source <> tvNesneler) or (FSurukleNode = nil) then
+  if (Source <> tvNesneler) or (FSurukleNode = nil) or not (OgeAl(FSurukleNode).Tur in [atBaglanti, atKlasor]) then
     Exit;
   Hedef := tvNesneler.GetNodeAt(X, Y);
   if Hedef = nil then
@@ -3676,12 +3952,31 @@ begin
     Accept := (OgeAl(Hedef).Tur = atKlasor) and (FSurukleNode.Parent <> Hedef) and not DugumAltindaMi(Hedef, FSurukleNode);
 end;
 
+{ Editorun uzerine suruklenen agac dugumunun yazilacak adi (bkz. uEditor.SurukleMetni). Acik sorgu sekmesiyle
+  ayni baglantinin nesnesi ve kolonu kabul edilir. }
+function TfrmAna.SurukleMetni(Kaynak: TObject): string;
+var
+  Oge: TAgacOgesi;
+  Bag: TAcikBaglanti;
+begin
+  Result := '';
+  if (Kaynak <> tvNesneler) or (FSurukleNode = nil) then
+    Exit;
+  Oge := OgeAl(FSurukleNode);
+  if not (Oge.Tur in [atNesne, atKolon]) then
+    Exit;
+  Bag := FbAcikBaglanti(Oge.BaglantiAd);
+  if (Bag = nil) or ((AktifSorguSekmesi <> nil) and not SameText(AktifSorguSekmesi.BaglantiAd, Oge.BaglantiAd)) then
+    Exit;
+  Result := AdiYaz(Bag, Oge.Ad);
+end;
+
 procedure TfrmAna.tvNesnelerDragDrop(Sender, Source: TObject; X, Y: Integer);
 var
   Hedef: TTreeNode;
   KlasorAdi: string;
 begin
-  if FSurukleNode = nil then
+  if (FSurukleNode = nil) or not (OgeAl(FSurukleNode).Tur in [atBaglanti, atKlasor]) then
     Exit;
   Hedef := tvNesneler.GetNodeAt(X, Y);
   KlasorAdi := '';
@@ -3779,7 +4074,7 @@ begin
   miAciklama.Visible := Uretilebilir;
   miBagDisaAktar.Visible := Bos;
   miBagIceAktar.Visible := Bos;
-  miAdiSorguya.Visible := (not Bos) and (Tur = atNesne) and (AktifSorguSekmesi <> nil) and
+  miAdiSorguya.Visible := (not Bos) and (Tur in [atNesne, atKolon]) and (AktifSorguSekmesi <> nil) and
     SameText(AktifSorguSekmesi.BaglantiAd, OgeAl(Dugme).BaglantiAd);
   miScriptKopyala.Visible := Uretilebilir;
   miDbKlasoru.Visible := (not Bos) and (Tur = atBaglanti) and KayitliBaglantiBul(OgeAl(Dugme).BaglantiAd, Tanim) and
@@ -3800,7 +4095,7 @@ begin
       miYeniNesne.Caption := T('MENU_YENI_GENERATOR');
     end;
   miGenDeger.Visible := Uretilebilir and (OgeAl(Dugme).DalNo = DAL_GENERATOR);
-  miYenile.Visible := (not Bos) and (Tur <> atKlasor) and Acik;
+  miYenile.Visible := (not Bos) and not (Tur in [atKlasor, atKolon]) and Acik;
   miBaglan.Enabled := not Acik;
   miKes.Enabled := Acik;
 end;
@@ -4319,7 +4614,7 @@ begin
     Exit;
   { Sondan basa: kapatilan sayfa oncekilerin sirasini degistirmez. Iptal edilen sekme acik kalir. }
   for i := pcCalisma.PageCount - 1 downto 0 do
-    if (pcCalisma.Pages[i] <> Kalan) and (not YalnizSag or (i > Kalan.PageIndex)) then
+    if (pcCalisma.Pages[i] <> Kalan) and (pcCalisma.Pages[i].Tag <> 1) and (not YalnizSag or (i > Kalan.PageIndex)) then
       SekmeKapat(pcCalisma.Pages[i]);
   pcCalisma.ActivePage := Kalan;
   DurumuGuncelle;
@@ -4453,6 +4748,9 @@ var
 begin
   Sayfa := pcCalisma.ActivePage;
   miSekmeKapat.Enabled := Sayfa <> nil;
+  FMiSekmeSabitle.Caption := T('MENU_SEKME_SABITLE');
+  FMiSekmeSabitle.Enabled := Sayfa <> nil;
+  FMiSekmeSabitle.Checked := (Sayfa <> nil) and (Sayfa.Tag = 1);
   miSekmeCogalt.Enabled := (Sayfa <> nil) and (SorguSekmeAl(Sayfa) <> nil);
   miSekmeGeriAc.Enabled := KapatilanSayisi > 0;
   miSekmeAdlandir.Enabled := Sayfa <> nil;
@@ -4572,6 +4870,8 @@ end;
 
 { Tum sekmeleri kapatir; acik sorgu metni ve duzenlemeler kaybolacagi icin once sorar. }
 procedure TfrmAna.TumSekmeleriKapat;
+var
+  i: Integer;
 begin
   if pcCalisma.PageCount = 0 then
     Exit;
@@ -4579,11 +4879,13 @@ begin
     Exit;
   if not KaydedilmemisleriSor('') then
     Exit;
-  while pcCalisma.PageCount > 0 do
-  begin
-    SekmeyiHatirla(pcCalisma.Pages[0]);
-    pcCalisma.Pages[0].Free;
-  end;
+  { Sabitlenmis sekmeler acik kalir. }
+  for i := pcCalisma.PageCount - 1 downto 0 do
+    if pcCalisma.Pages[i].Tag <> 1 then
+    begin
+      SekmeyiHatirla(pcCalisma.Pages[i]);
+      pcCalisma.Pages[i].Free;
+    end;
   DurumuGuncelle;
 end;
 

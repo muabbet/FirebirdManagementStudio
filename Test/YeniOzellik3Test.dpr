@@ -176,7 +176,7 @@ begin
     for i := 0 to Form.ControlCount - 1 do
       if Form.Controls[i] is TSynEdit then
         Edit := TSynEdit(Form.Controls[i]);
-    Kontrol('Editor: sag tik menusu', (Edit <> nil) and (Edit.PopupMenu <> nil) and (Edit.PopupMenu.Items.Count = 6));
+    Kontrol('Editor: sag tik menusu', (Edit <> nil) and (Edit.PopupMenu <> nil) and (Edit.PopupMenu.Items.Count = 8));
     Editor.MetinYaz('SELECT 1');
     Edit.PopupMenu.OnPopup(Edit.PopupMenu);
     Kontrol('Editor: secim yokken Kes pasif', not Edit.PopupMenu.Items[1].Enabled);

@@ -64,6 +64,14 @@ function JsonAlanDegeri(Alan: TField): string;
 function JsonAktar(Bag: TAcikBaglanti; const Sql: string; Yazici: TTextWriter; Uyarilar: TStrings;
   Ilerleme: TCsvIlerlemesi; out SatirSayisi: Int64): Boolean;
 
+{ Sql'in tum satirlarini tek bir HTML tablosu olarak yazar (tarayicida acilir, Word'e yapistirilabilir; JavaScript yok).
+  NULL gri, ikili BLOB "(ikili veri)" yazilir. Iptalde False doner. }
+function HtmlAktar(Bag: TAcikBaglanti; const Sql: string; Yazici: TTextWriter; Uyarilar: TStrings;
+  Ilerleme: TCsvIlerlemesi; out SatirSayisi: Int64): Boolean;
+
+{ HTML icin ozel karakterleri kacisli yazar; satir sonu <br> olur. }
+function HtmlYazisi(const Metin: string): string;
+
 { Sql'i yeni, salt okunur, anlik goruntulu bir islemle acar (Islem ve Sorgu cagiranin, o serbest birakir; once
   Sorgu.Free, sonra Islem.Rollback ve Islem.Free). CSV, INSERT script ve veri farki ayni yolu kullanir. }
 procedure SaltOkunurSorguAc(Bag: TAcikBaglanti; const Sql: string; Islem: TFDTransaction; Sorgu: TFDQuery);
@@ -442,6 +450,74 @@ begin
       Ilerleme(SatirSayisi, Iptal);
     if Atlanan <> '' then
       Uyarilar.Add(TF('AKTAR_UYARI_BLOB_NULL', [Atlanan]));
+  finally
+    Sorgu.Free;
+    if Islem.Active then
+      Islem.Rollback;
+    Islem.Free;
+  end;
+end;
+
+function HtmlYazisi(const Metin: string): string;
+begin
+  Result := StringReplace(Metin, '&', '&amp;', [rfReplaceAll]);
+  Result := StringReplace(Result, '<', '&lt;', [rfReplaceAll]);
+  Result := StringReplace(Result, '>', '&gt;', [rfReplaceAll]);
+  Result := StringReplace(Result, '"', '&quot;', [rfReplaceAll]);
+  Result := StringReplace(Result, #13#10, #10, [rfReplaceAll]);
+  Result := StringReplace(Result, #10, '<br>', [rfReplaceAll]);
+end;
+
+function HtmlAktar(Bag: TAcikBaglanti; const Sql: string; Yazici: TTextWriter; Uyarilar: TStrings;
+  Ilerleme: TCsvIlerlemesi; out SatirSayisi: Int64): Boolean;
+var
+  Islem: TFDTransaction;
+  Sorgu: TFDQuery;
+  Satir: string;
+  i: Integer;
+  Iptal: Boolean;
+begin
+  SatirSayisi := 0;
+  Result := True;
+  Iptal := False;
+  Islem := TFDTransaction.Create(nil);
+  Sorgu := TFDQuery.Create(nil);
+  try
+    SaltOkunurSorguAc(Bag, Sql, Islem, Sorgu);
+    Yazici.Write('<!DOCTYPE html>' + sLineBreak + '<html><head><meta charset="utf-8"><style>' + sLineBreak +
+      'body{font-family:Segoe UI,Arial,sans-serif;font-size:13px}table{border-collapse:collapse}' + sLineBreak +
+      'th,td{border:1px solid #ccc;padding:3px 8px;text-align:left;vertical-align:top}th{background:#eee}' + sLineBreak +
+      'tr:nth-child(even){background:#f7f7f7}i{color:#999}</style></head><body><table>' + sLineBreak + '<tr>');
+    for i := 0 to Sorgu.FieldCount - 1 do
+      Yazici.Write('<th>' + HtmlYazisi(Sorgu.Fields[i].FieldName) + '</th>');
+    Yazici.Write('</tr>' + sLineBreak);
+    while not Sorgu.Eof do
+    begin
+      Satir := '<tr>';
+      for i := 0 to Sorgu.FieldCount - 1 do
+        if Sorgu.Fields[i].IsNull then
+          Satir := Satir + '<td><i>NULL</i></td>'
+        else if AlanIkiliMi(Sorgu.Fields[i]) then
+          Satir := Satir + '<td><i>' + HtmlYazisi(T('HTML_IKILI')) + '</i></td>'
+        else
+          Satir := Satir + '<td>' + HtmlYazisi(Sorgu.Fields[i].AsString) + '</td>';
+      Yazici.Write(Satir + '</tr>' + sLineBreak);
+      Inc(SatirSayisi);
+      if (SatirSayisi mod ILERLEME_ARALIGI = 0) and Assigned(Ilerleme) then
+      begin
+        Ilerleme(SatirSayisi, Iptal);
+        if Iptal then
+        begin
+          Result := False;
+          Break;
+        end;
+      end;
+      Sorgu.Next;
+    end;
+    Yazici.Write('</table></body></html>' + sLineBreak);
+    Yazici.Flush;
+    if Assigned(Ilerleme) and Result then
+      Ilerleme(SatirSayisi, Iptal);
   finally
     Sorgu.Free;
     if Islem.Active then

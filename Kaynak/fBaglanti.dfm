@@ -341,9 +341,25 @@ object frmBaglanti: TfrmBaglanti
     object chkCanli: TCheckBox
       Left = 12
       Top = 312
-      Width = 456
+      Width = 226
       Height = 21
       TabOrder = 11
+    end
+    object lblRenk: TLabel
+      Left = 242
+      Top = 314
+      Width = 94
+      Height = 17
+      Alignment = taRightJustify
+      AutoSize = False
+    end
+    object cmbRenk: TComboBox
+      Left = 344
+      Top = 310
+      Width = 124
+      Height = 25
+      Style = csDropDownList
+      TabOrder = 12
     end
   end
   object dlgAc: TOpenDialog

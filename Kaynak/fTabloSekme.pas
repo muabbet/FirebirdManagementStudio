@@ -7,7 +7,7 @@ interface
 uses
   System.SysUtils, System.Classes, System.Types, Data.DB, Vcl.Controls, Vcl.Forms, Vcl.ExtCtrls,
   Vcl.StdCtrls, Vcl.Grids, Vcl.DBGrids, Vcl.ComCtrls, Vcl.Menus, FireDAC.Comp.Client,
-  uDil, uOnay, uBaglanti, uMetadata, uSorgu, uFiltre, uFiltreSatiri, uSonucGrid, uKayitDuzelt, uKullanici, uProsedur, uKolon, uIndeksKisit, fKolonIslem, fYapiIslem, uAktar, fCsvAktar, fIceAktar, uIliski, fKullananlar, uOtoArtan, uAciklama, fMetinSor, fKayitKarti;
+  uDil, uOnay, uBaglanti, uMetadata, uSorgu, uFiltre, uFiltreSatiri, uSonucGrid, uKayitDuzelt, uKullanici, uProsedur, uKolon, uIndeksKisit, fKolonIslem, fYapiIslem, uAktar, fCsvAktar, fIceAktar, uIliski, fKullananlar, uOtoArtan, uAciklama, fMetinSor, fKayitKarti, uDDL, uEditor, Vcl.Clipbrd;
 
 type
   { Bir tabloyu hazir filtreyle yeni sekmede acar (iliskili kayitlara git). }
@@ -147,6 +147,13 @@ type
     FBagliKayit: TIliskiliKayit;
     { Baslik satirina sag tiklanan kolonun adi ('' = baslik disinda): kolon ozeti icin. }
     FOzetAlan: string;
+    { "DDL" alt sekmesi: tablonun CREATE script'i, sekme ilk acildiginda okunur. }
+    FDdlSayfa: TTabSheet;
+    FDdlEditor: TSqlEditor;
+    FDdlKopyala: TButton;
+    procedure DdlSekmesiKur;
+    procedure YapiSekmesiDegisti(Sender: TObject);
+    procedure DdlKopyalaClick(Sender: TObject);
     procedure Yaz(const Metin: string);
     function TamFiltre: string;
     procedure FiltreDegistir(const YeniElle, YeniSatir: string);
@@ -200,6 +207,8 @@ type
     procedure YazilariYenile;
     { Sag tik "Bagimliliklar": ustteki alt sekmeyi Bagimliliklar'a getirir. }
     procedure BagimliliklariGoster;
+    { "DDL" alt sekmesine gecer. }
+    procedure DdlGoster;
   end;
 
 implementation
@@ -216,6 +225,7 @@ begin
   FVeriGrid.OnSunucuSirala := VeriyiSirala;
   FSatir := TFiltreSatiri.Create(gridVeri, FiltreSatiriDegisti);
   FSatir.OnOneri := FiltreOnerisiIste;
+  DdlSekmesiKur;
   YenidenYukle(Bag);
   edtFiltre.Text := FFiltre;
   btnFiltreKaldir.Visible := TamFiltre <> '';
@@ -223,6 +233,59 @@ begin
   btnKayitSay.Enabled := True;
   btnDuzenle.Enabled := True;
   btnIceAktar.Enabled := True;
+end;
+
+procedure TTabloSekme.DdlSekmesiKur;
+var
+  Ust, Alt: TPanel;
+begin
+  FDdlSayfa := TTabSheet.Create(Self);
+  FDdlSayfa.PageControl := pcYapi;
+  Ust := TPanel.Create(Self);
+  Ust.Parent := FDdlSayfa;
+  Ust.Align := alTop;
+  Ust.Height := 34;
+  Ust.BevelOuter := bvNone;
+  FDdlKopyala := TButton.Create(Self);
+  FDdlKopyala.Parent := Ust;
+  FDdlKopyala.SetBounds(6, 4, 100, 26);
+  FDdlKopyala.OnClick := DdlKopyalaClick;
+  Alt := TPanel.Create(Self);
+  Alt.Parent := FDdlSayfa;
+  Alt.Align := alClient;
+  Alt.BevelOuter := bvNone;
+  FDdlEditor := TSqlEditor.Create(Alt);
+  FDdlEditor.SaltOkunurYap;
+  pcYapi.OnChange := YapiSekmesiDegisti;
+end;
+
+{ Script her acilista yeniden okunur: kolon ya da index islemlerinden sonra guncel gorunsun. }
+procedure TTabloSekme.YapiSekmesiDegisti(Sender: TObject);
+var
+  Bag: TAcikBaglanti;
+begin
+  if pcYapi.ActivePage <> FDdlSayfa then
+    Exit;
+  Bag := FbAcikBaglanti(BaglantiAd);
+  if Bag = nil then
+    Exit;
+  try
+    FDdlEditor.MetinYaz(ScriptUret(Bag, ntTablo, TabloAdi));
+  except
+    on E: Exception do
+      FDdlEditor.MetinYaz('-- ' + T('ERR_DDL_ALINAMADI') + ' ' + E.Message);
+  end;
+end;
+
+procedure TTabloSekme.DdlKopyalaClick(Sender: TObject);
+begin
+  Clipboard.AsText := FDdlEditor.TumMetin;
+end;
+
+procedure TTabloSekme.DdlGoster;
+begin
+  pcYapi.ActivePage := FDdlSayfa;
+  YapiSekmesiDegisti(nil);
 end;
 
 destructor TTabloSekme.Destroy;
@@ -270,6 +333,7 @@ begin
   YapiyiYukle(Bag);
   VeriyiYukle(Bag);
   YazilariYenile;
+  YapiSekmesiDegisti(nil);
 end;
 
 { Yalniz alttaki veri gridi: ilk satirlar salt okunur olarak yeniden okunur. }
@@ -1407,6 +1471,11 @@ begin
   tsIndeksler.Caption := T('LBL_INDEKSLER');
   tsKisitlar.Caption := T('LBL_KISITLAR');
   tsBagimliliklar.Caption := T('LBL_BAGIMLILIKLAR');
+  if FDdlSayfa <> nil then
+  begin
+    FDdlSayfa.Caption := 'DDL';
+    FDdlKopyala.Caption := T('MENU_KOPYALA');
+  end;
   btnKolonEkle.Caption := T('BTN_KOLON_EKLE');
   btnKolonAd.Caption := T('BTN_KOLON_AD');
   btnKolonDegistir.Caption := T('BTN_KOLON_DEGISTIR');

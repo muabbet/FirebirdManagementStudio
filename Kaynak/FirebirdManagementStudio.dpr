@@ -27,6 +27,8 @@ uses
   uSonDosya in 'uSonDosya.pas',
   fBekle in 'fBekle.pas',
   fKisayollar in 'fKisayollar.pas',
+  fHizliAc in 'fHizliAc.pas',
+  fSonucPencere in 'fSonucPencere.pas',
   uEditor in 'uEditor.pas',
   uDDL in 'uDDL.pas',
   uAktar in 'uAktar.pas',

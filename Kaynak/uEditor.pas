@@ -51,6 +51,7 @@ function YorumDegistir(const Satirlar: TArray<string>): TArray<string>;
 type
   { Tablo adini verir, kolon adlarini Kolonlar'a ekler. Tablo yoksa bos birakir. }
   TKolonGetirici = procedure(const Tablo: string; Kolonlar: TStrings) of object;
+  TYildizSonucu = (yaTamam, yaYildizYok, yaBirdenCokTablo, yaKolonYok);
 
   { Sahibi (Ust) yok olunca editor de yok olur. }
   TSqlEditor = class(TComponent)
@@ -68,7 +69,7 @@ type
     FHataSatiri: Integer;
     FDurum: TPanel;
     FMenu: TPopupMenu;
-    FMiGeriAl, FMiKes, FMiKopyala, FMiYapistir, FMiHepsi, FMiKaydir: TMenuItem;
+    FMiGeriAl, FMiKes, FMiKopyala, FMiYapistir, FMiHepsi, FMiKaydir, FMiNesne, FMiYildiz: TMenuItem;
     procedure MenuAciliyor(Sender: TObject);
     procedure MenuTik(Sender: TObject);
     procedure MenuKur;
@@ -81,6 +82,8 @@ type
       EndToken: WideChar);
     function NoktadanOnceAd: string;
     function TabloKolonlari(const Tablo: string): TStringList;
+    procedure UzerineSuruklendi(Sender, Source: TObject; X, Y: Integer; State: TDragState; var Accept: Boolean);
+    procedure Birakildi(Sender, Source: TObject; X, Y: Integer);
     procedure TusBasildi(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure FareTekerlegi(Sender: TObject; Shift: TShiftState; WheelDelta: Integer; MousePos: TPoint;
       var Handled: Boolean);
@@ -130,6 +133,11 @@ type
     procedure InListesiYapistir;
     { Ctrl+Enter icin: secim varsa secim, yoksa imlecin bulundugu komut (';' ile ayrilmis). }
     function GecerliKomut: string;
+    { Yalniz gosterim (tablo sekmesi DDL alt sekmesi): yazilamaz. }
+    procedure SaltOkunurYap;
+    function ImlectekiAd: string;
+    procedure ImlectekiNesneyiAc;
+    function YildiziAc: TYildizSonucu;
     { Satir numarasini sorar, imleci oraya goturur (Ctrl+G). }
     procedure SatiraGitSor;
     { Secili yaziyi (secim yoksa tum yaziyi) SQL kurallarina gore duzenler (Ctrl+Shift+F). Geri al ile donulur. }
@@ -155,10 +163,20 @@ type
 var
   BulDegistirGoster: TBulDegistirGoster;
 
+type
+  TSurukleMetni = function(Kaynak: TObject): string of object;
+  TNesneAcici = procedure(const Ad: string) of object;
+
+var
+  { F12 ve sag tik "Nesneyi ac": imlecteki adin nesnesini ana form acar. }
+  NesneyiAc: TNesneAcici;
+  { Editorun uzerine suruklenen nesnenin yazilacak adi; bos ise birakilamaz. Ana form atar (editor agaci bilmez). }
+  SurukleMetni: TSurukleMetni;
+
 implementation
 
 uses
-  System.IOUtils, Vcl.Dialogs, Vcl.Clipbrd;
+  System.IOUtils, System.RegularExpressions, Vcl.Dialogs, Vcl.Clipbrd;
 
 var
   { 0 = henuz dosyadan okunmadi. }
@@ -406,6 +424,8 @@ begin
   FEdit.OnSpecialLineColors := HataSatiriRengi;
   FEdit.OnChange := MetinDegisti;
   FEdit.OnKeyDown := TusBasildi;
+  FEdit.OnDragOver := UzerineSuruklendi;
+  FEdit.OnDragDrop := Birakildi;
   FOneri := TSynCompletionProposal.Create(Self);
   { Ctrl+Bosluk bilesenin varsayilan kisayoludur. '.' yazilinca da kisa beklemeden liste acilir. }
   FOneri.Options := FOneri.Options + [scoUseBuiltInTimer];
@@ -528,6 +548,8 @@ begin
   FMiYapistir := Ekle;
   FMiHepsi := Ekle;
   FMiKaydir := Ekle;
+  FMiNesne := Ekle;
+  FMiYildiz := Ekle;
   FEdit.PopupMenu := FMenu;
 end;
 
@@ -544,6 +566,12 @@ begin
   FMiKopyala.Enabled := FEdit.SelAvail;
   FMiYapistir.Enabled := FEdit.CanPaste;
   FMiKaydir.Checked := FEdit.WordWrap;
+  FMiNesne.Caption := T('MENU_NESNE_AC') + #9 + 'F12';
+  FMiNesne.Enabled := Assigned(NesneyiAc) and (ImlectekiAd <> '');
+  FMiYildiz.Caption := T('MENU_YILDIZ_AC');
+  { Yalniz kolon adlarini verebilen (baglantili) editorde. }
+  FMiYildiz.Visible := Assigned(KolonGetirici);
+  FMiYildiz.Enabled := Pos('*', FEdit.LineText) > 0;
 end;
 
 procedure TSqlEditor.MenuTik(Sender: TObject);
@@ -559,7 +587,134 @@ begin
   else if Sender = FMiHepsi then
     FEdit.SelectAll
   else if Sender = FMiKaydir then
-    SatirKaydirmayiAyarla(not FEdit.WordWrap);
+    SatirKaydirmayiAyarla(not FEdit.WordWrap)
+  else if Sender = FMiNesne then
+    ImlectekiNesneyiAc
+  else if Sender = FMiYildiz then
+    case YildiziAc of
+      yaYildizYok: ShowMessage(T('BILGI_YILDIZ_YOK'));
+      yaBirdenCokTablo: ShowMessage(T('BILGI_YILDIZ_JOIN'));
+      yaKolonYok: ShowMessage(T('BILGI_YILDIZ_KOLON'));
+    end;
+end;
+
+{ Imlecin ustunde ya da hemen yaninda duran ad (cift tirnakli ad tirnaklariyla); yoksa bos. }
+function TSqlEditor.ImlectekiAd: string;
+var
+  Satir: string;
+  Bas, Son: Integer;
+begin
+  Result := '';
+  if FEdit.SelAvail then
+    Exit(Trim(FEdit.SelText));
+  Satir := FEdit.LineText;
+  { Cift tirnakli ad: imlec bir tirnak ciftinin icindeyse. }
+  Bas := 1;
+  while Bas <= Length(Satir) do
+  begin
+    if Satir[Bas] = '"' then
+    begin
+      Son := Bas + 1;
+      while (Son <= Length(Satir)) and (Satir[Son] <> '"') do
+        Inc(Son);
+      if (FEdit.CaretX >= Bas) and (FEdit.CaretX <= Son + 1) then
+        Exit(Copy(Satir, Bas, Son - Bas + 1));
+      Bas := Son;
+    end;
+    Inc(Bas);
+  end;
+  Bas := FEdit.CaretX;
+  if Bas > Length(Satir) + 1 then
+    Exit;
+  while (Bas > 1) and KimlikKarakteri(Satir[Bas - 1]) do
+    Dec(Bas);
+  Son := Bas;
+  while (Son <= Length(Satir)) and KimlikKarakteri(Satir[Son]) do
+    Inc(Son);
+  Result := Copy(Satir, Bas, Son - Bas);
+end;
+
+procedure TSqlEditor.ImlectekiNesneyiAc;
+var
+  Ad: string;
+begin
+  Ad := ImlectekiAd;
+  if (Ad <> '') and Assigned(NesneyiAc) then
+    NesneyiAc(Ad);
+end;
+
+{ SELECT listesindeki * (ya da takma.*) yerine tablonun kolon adlarini yazar. Imlec yildizin yanindaysa o,
+  degilse satirdaki tek yildiz. Carpma isareti (A * B) yildiz sayilmaz. Ctrl+Z ile geri alinir. }
+function TSqlEditor.YildiziAc: TYildizSonucu;
+var
+  Satir, Once, Takma, Tablo, Komut, Metin, Ad: string;
+  Yer, Bas, i: Integer;
+  Kolonlar: TStringList;
+  Eslesme: TMatch;
+begin
+  Satir := FEdit.LineText;
+  Yer := 0;
+  if (FEdit.CaretX <= Length(Satir)) and (Satir[FEdit.CaretX] = '*') then
+    Yer := FEdit.CaretX
+  else if (FEdit.CaretX > 1) and (FEdit.CaretX - 1 <= Length(Satir)) and (Satir[FEdit.CaretX - 1] = '*') then
+    Yer := FEdit.CaretX - 1
+  else if (Pos('*', Satir) > 0) and (Pos('*', Satir, Pos('*', Satir) + 1) = 0) then
+    Yer := Pos('*', Satir);
+  if Yer = 0 then
+    Exit(yaYildizYok);
+
+  Bas := Yer;
+  Takma := '';
+  if (Bas > 1) and (Satir[Bas - 1] = '.') then
+  begin
+    i := Bas - 1;
+    while (i > 1) and (KimlikKarakteri(Satir[i - 1]) or (Satir[i - 1] = '"')) do
+      Dec(i);
+    Takma := Copy(Satir, i, Bas - 1 - i);
+    Bas := i;
+  end;
+  Once := UpperCase(TrimRight(Copy(Satir, 1, Bas - 1)));
+  if not ((Once = '') or Once.EndsWith(',') or TRegEx.IsMatch(Once, '(\bSELECT|\bDISTINCT|\bFIRST\s+\d+|\bSKIP\s+\d+)$')) then
+    Exit(yaYildizYok);
+
+  Komut := GecerliKomut;
+  if Takma <> '' then
+    Tablo := TabloAdiniBul(Komut, Takma)
+  else
+  begin
+    { Takmasiz *: birlesimde hangi tablonun kolonlari oldugu belli degil. }
+    if TRegEx.IsMatch(Komut, '\bJOIN\b|\bFROM\s+("[^"]+"|[\w$]+)(\s+(AS\s+)?\w+)?\s*,', [roIgnoreCase]) then
+      Exit(yaBirdenCokTablo);
+    Eslesme := TRegEx.Match(Komut, '\bFROM\s+("[^"]+"|[A-Za-z_][\w$]*)', [roIgnoreCase]);
+    if not Eslesme.Success then
+      Exit(yaKolonYok);
+    Tablo := Eslesme.Groups[1].Value;
+    if Tablo.StartsWith('"') then
+      Tablo := Copy(Tablo, 2, Length(Tablo) - 2)
+    else
+      Tablo := UpperCase(Tablo);
+  end;
+
+  Kolonlar := TabloKolonlari(Tablo);
+  if Kolonlar.Count = 0 then
+    Exit(yaKolonYok);
+  Metin := '';
+  for Ad in Kolonlar do
+  begin
+    if Metin <> '' then
+      Metin := Metin + ', ';
+    if Takma <> '' then
+      Metin := Metin + Takma + '.';
+    { Buyuk harfli sade ad oldugu gibi; digerleri ve anahtar sozcukler cift tirnakla. }
+    if TRegEx.IsMatch(Ad, '^[A-Z][A-Z0-9_$]*$') and (FAnahtarKelimeler.IndexOf(Ad) < 0) then
+      Metin := Metin + Ad
+    else
+      Metin := Metin + TirnakliAd(Ad);
+  end;
+  FEdit.BlockBegin := BufferCoord(Bas, FEdit.CaretY);
+  FEdit.BlockEnd := BufferCoord(Yer + 1, FEdit.CaretY);
+  FEdit.SelText := Metin;
+  Result := yaTamam;
 end;
 
 procedure TSqlEditor.ImleceEkle(const Metin: string);
@@ -570,6 +725,31 @@ end;
 procedure TSqlEditor.MetinYaz(const Metin: string);
 begin
   FEdit.Text := Metin;
+end;
+
+procedure TSqlEditor.UzerineSuruklendi(Sender, Source: TObject; X, Y: Integer; State: TDragState; var Accept: Boolean);
+begin
+  Accept := Assigned(SurukleMetni) and (SurukleMetni(Source) <> '') and not FEdit.ReadOnly;
+end;
+
+{ Ad, birakilan yere yazilir. }
+procedure TSqlEditor.Birakildi(Sender, Source: TObject; X, Y: Integer);
+var
+  Ad: string;
+begin
+  if not Assigned(SurukleMetni) then
+    Exit;
+  Ad := SurukleMetni(Source);
+  if Ad = '' then
+    Exit;
+  FEdit.CaretXY := FEdit.DisplayToBufferPos(FEdit.PixelsToRowColumn(X, Y));
+  FEdit.SelText := Ad;
+  OdakVer;
+end;
+
+procedure TSqlEditor.SaltOkunurYap;
+begin
+  FEdit.ReadOnly := True;
 end;
 
 { Ctrl basiliyken fare tekerlegi yazi boyunu degistirir (yukari buyutur). }
@@ -601,6 +781,13 @@ begin
   if (Shift = [ssAlt]) and ((Key = VK_UP) or (Key = VK_DOWN)) then
   begin
     SatiriTasi(Key = VK_UP);
+    Key := 0;
+    Exit;
+  end;
+  { F12: imlecteki adin nesnesini acar. }
+  if (Key = VK_F12) and (Shift = []) then
+  begin
+    ImlectekiNesneyiAc;
     Key := 0;
     Exit;
   end;

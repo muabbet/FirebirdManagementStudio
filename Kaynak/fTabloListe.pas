@@ -34,6 +34,11 @@ type
     FAlanKolon: Integer;
     FAlanArtan: Boolean;
     FSeciliTablo: string;
+    { Listenin ustundeki arama kutusu (ad ya da aciklamada gecen) ve sunucudan okunan tum tablolar. }
+    FArama: TEdit;
+    FOzetler: TArray<TTabloOzeti>;
+    procedure AramaDegisti(Sender: TObject);
+    procedure ListeyiDoldur;
     procedure BasliklariYaz;
     procedure AlanlariGoster(const Tablo: string);
   public
@@ -59,6 +64,17 @@ const
 
 procedure TTabloListeSekme.Yukle(Bag: TAcikBaglanti);
 begin
+  if FArama = nil then
+  begin
+    FArama := TEdit.Create(Self);
+    FArama.Parent := Self;
+    FArama.Top := 0;
+    FArama.Align := alTop;
+    FArama.AlignWithMargins := True;
+    FArama.Margins.SetBounds(8, 8, 8, 0);
+    FArama.TextHint := T('LISTE_ARA_IPUCU');
+    FArama.OnChange := AramaDegisti;
+  end;
   BaglantiAd := Bag.Tanim.Ad;
   FTabloKolon := 0;
   FTabloArtan := True;
@@ -70,19 +86,35 @@ end;
 procedure TTabloListeSekme.Yenile;
 var
   Bag: TAcikBaglanti;
-  Ozet: TTabloOzeti;
-  Satir: TListItem;
-  Eski: string;
 begin
   Bag := FbAcikBaglanti(BaglantiAd);
   if Bag = nil then
     Exit;
+  FOzetler := TabloOzetleriniOku(Bag);
+  ListeyiDoldur;
+end;
+
+procedure TTabloListeSekme.AramaDegisti(Sender: TObject);
+begin
+  ListeyiDoldur;
+end;
+
+{ Arama kutusuna uyan tablolar, secili siralamayla. Sunucuya gidilmez. }
+procedure TTabloListeSekme.ListeyiDoldur;
+var
+  Ozet: TTabloOzeti;
+  Satir: TListItem;
+  Eski, Aranan: string;
+begin
   Eski := FSeciliTablo;
+  Aranan := Trim(FArama.Text);
   lvTablolar.Items.BeginUpdate;
   try
     lvTablolar.Items.Clear;
-    for Ozet in TabloOzetleriniOku(Bag) do
+    for Ozet in FOzetler do
     begin
+      if (Aranan <> '') and not ContainsText(Ozet.Ad, Aranan) and not ContainsText(Ozet.Aciklama, Aranan) then
+        Continue;
       Satir := lvTablolar.Items.Add;
       Satir.Caption := Ozet.Ad;
       Satir.SubItems.Add(IntToStr(Ozet.AlanSayisi));

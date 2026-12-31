@@ -19,7 +19,7 @@ type
   end;
 
 const
-  KISAYOLLAR: array[0..28] of TKisayol = (
+  KISAYOLLAR: array[0..31] of TKisayol = (
     (Tus: 'F5'; Anahtar: 'KS_F5'),
     (Tus: 'Ctrl+Enter'; Anahtar: 'KS_CTRL_ENTER'),
     (Tus: 'Ctrl+L'; Anahtar: 'KS_PLAN'),
@@ -48,6 +48,9 @@ const
     (Tus: 'Ctrl+Shift+V'; Anahtar: 'KS_IN_YAPISTIR'),
     (Tus: 'Ctrl+Z / Ctrl+Shift+Z'; Anahtar: 'KS_GERI_AL'),
     (Tus: 'Tab / Shift+Tab'; Anahtar: 'KS_GIRINTI'),
+    (Tus: 'Ctrl+P'; Anahtar: 'KS_HIZLI_AC'),
+    (Tus: 'F12'; Anahtar: 'KS_NESNE_AC'),
+    (Tus: 'Ctrl+R'; Anahtar: 'KS_SONUC_GIZLE'),
     (Tus: 'F1'; Anahtar: 'KS_F1')
   );
 

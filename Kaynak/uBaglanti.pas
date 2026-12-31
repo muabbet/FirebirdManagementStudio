@@ -35,6 +35,8 @@ type
     Klasor: string;
     { Canli (gercek) veritabani: agacta kirmizi gorunur, tehlikeli islem onaylarinda uyari satiri cikar. }
     Canli: Boolean;
+    { Agacta ve sekme seridinde gorunen renk: 0 yok, 1..5 (bkz. BaglantiRengi). }
+    Renk: Integer;
   end;
 
   { Kayit kurali ihlali (ayni ad, bos ad vb.): mesaj kullaniciya oldugu gibi gosterilir. }
@@ -112,6 +114,17 @@ function FbAcikBaglantiAdlari: TArray<string>;
 function FbIslemAcikMi(Bag: TAcikBaglanti): Boolean;
 { Acik baglanti canli isaretliyse onay penceresinin basina eklenecek uyari (bos satirla), degilse ''. }
 function CanliUyarisi(const BaglantiAd: string): string;
+
+const
+  RENK_SAYISI = 6;
+  { Baglanti penceresindeki liste sirasiyla dil anahtarlari; 0 = renk yok. }
+  RENK_ANAHTARLARI: array[0..RENK_SAYISI - 1] of string = (
+    'RENK_YOK', 'RENK_YESIL', 'RENK_MAVI', 'RENK_TURUNCU', 'RENK_MOR', 'RENK_KIRMIZI');
+
+{ Renk numarasinin Windows rengi ($00BBGGRR); 0 ya da bilinmeyen numara icin 0. }
+function BaglantiRengi(No: Integer): Integer;
+{ Kopan baglantiyi ayni ayarlarla yeniden acar (nesne ayni kalir, sekmeler gecerliligini korur). Acilamazsa hata. }
+procedure FbYenidenBaglan(Bag: TAcikBaglanti);
 { Sunucu bos, localhost ve 127.0.0.1 ayni yerel makine sayilir. }
 function YerelSunucuMu(const Sunucu: string): Boolean;
 { Aga gidecek sunucu adi: "localhost" 127.0.0.1 olur. Windows "localhost"u once IPv6 (::1) ile dener; 2.5, 3.0 ve 4.0
@@ -361,6 +374,7 @@ begin
         Tanim.KarakterSeti := VARSAYILAN_KARAKTER_SETI;
       Oge.TryGetValue<string>('Klasor', Tanim.Klasor);
       Oge.TryGetValue<Boolean>('Canli', Tanim.Canli);
+      Oge.TryGetValue<Integer>('Renk', Tanim.Renk);
       SifreliMetin := '';
       Oge.TryGetValue<string>('SifreDpapi', SifreliMetin);
       Tanim.Sifre := SifreCoz(SifreliMetin);
@@ -433,6 +447,7 @@ begin
       Oge.AddPair('KarakterSeti', Tanim.KarakterSeti);
       Oge.AddPair('Klasor', Tanim.Klasor);
       Oge.AddPair('Canli', TJSONBool.Create(Tanim.Canli));
+      Oge.AddPair('Renk', TJSONNumber.Create(Tanim.Renk));
       if Tanim.SifreyiKaydet then
         Oge.AddPair('SifreDpapi', SifreSifrele(Tanim.Sifre))
       else
@@ -989,6 +1004,25 @@ begin
     Result := Tanim.VeritabaniYolu
   else
     Result := Tanim.Sunucu + '/' + IntToStr(Tanim.Port) + ':' + Tanim.VeritabaniYolu;
+end;
+
+function BaglantiRengi(No: Integer): Integer;
+const
+  RENKLER: array[0..RENK_SAYISI - 1] of Integer = (0, $00308A2E, $00C06A10, $000080E0, $00A03C8E, $002828C8);
+begin
+  if (No < 0) or (No >= RENK_SAYISI) then
+    Exit(0);
+  Result := RENKLER[No];
+end;
+
+procedure FbYenidenBaglan(Bag: TAcikBaglanti);
+begin
+  { Kopmus baglantiyi kapatirken gelen hata onemsizdir; asil olan yeniden acma. }
+  try
+    Bag.Baglanti.Connected := False;
+  except
+  end;
+  Bag.Baglanti.Connected := True;
 end;
 
 { Cagiran once bu baglantiya ait sekmeleri kapatmis olmalidir. }

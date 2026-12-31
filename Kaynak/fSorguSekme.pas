@@ -11,7 +11,7 @@ uses
   Winapi.Windows, Winapi.Messages, System.SysUtils, System.Classes, System.Generics.Collections, Data.DB, Vcl.Controls, Vcl.Forms, Vcl.ExtCtrls,
   Vcl.StdCtrls, Vcl.Grids, Vcl.DBGrids, Vcl.Dialogs, Vcl.Menus,
   FireDAC.Comp.Client,
-  uDil, uPaket, uOnay, uBaglanti, uMetadata, uSorgu, uEditor, uSonucGrid, uCokluSorgu, uAktar, fCsvAktar, uKullanici, uUygulama, fIndeksOner, uSorguGecmisi, fGecmis, uFiltreSatiri, uSqlDosya, uParametre, fParametre, fKayitKarti, fBulDegistir, uFiltre;
+  uDil, uPaket, uOnay, uBaglanti, uMetadata, uSorgu, uEditor, uSonucGrid, uCokluSorgu, uAktar, fCsvAktar, uKullanici, uUygulama, fIndeksOner, uSorguGecmisi, fGecmis, uFiltreSatiri, uSqlDosya, uParametre, fParametre, fKayitKarti, fBulDegistir, uFiltre, fSonucPencere;
 
 type
   TSorguSekme = class(TFrame)
@@ -76,6 +76,15 @@ type
     FIslem: TFDTransaction;
     { Acik islemde CREATE/ALTER/DROP calisti: islem bitince agac yenilenir (onaylanmamis yapiyi agac goremez). }
     FIslemdeYapi: Boolean;
+    { Kodla eklenen menu maddeleri ve "Bu degere gore suz" icin sag tiklanan hucrenin kolonu. }
+    FMiDegereSuz, FMiPencere: TMenuItem;
+    FSuzAlan: string;
+    { Ctrl+R ile gizlenmeden onceki editor yuksekligi. }
+    FEditorBoyu: Integer;
+    { Son hatada sunucuyla baglanti kopmus: komut bitince "Yeniden baglanilsin mi?" sorulur. }
+    FKoptu: Boolean;
+    procedure DegereSuzClick(Sender: TObject);
+    procedure PencereClick(Sender: TObject);
     function AktifIslem: TFDTransaction;
     procedure MetniCalistir(const Metin: string);
     procedure IslemBittiyse;
@@ -85,6 +94,7 @@ type
     procedure FiltreOnerisiIste(const AlanAdi, Yazi: string; Sonuc: TStrings);
     procedure SatirSayisiniYaz;
     procedure MesajYaz(const Metin: string);
+    procedure YenidenBaglanSor;
     procedure HataYaz(Hata: Exception);
     function OnayAl(const Komutlar: TArray<string>): Boolean;
     procedure TekKomutCalistir(Bag: TAcikBaglanti; const Sql: string);
@@ -116,6 +126,12 @@ type
     procedure PlanGoster;
     procedure IndeksOner(SqlYaz: TSqlGoster);
     procedure GecmisiAc;
+    { Ctrl+R: sonuc alanini gizler (editor butun yeri kaplar), ikinci kez geri getirir. }
+    procedure SonucuGizleGoster;
+    { Sonucun yuklenmis satirlarini ayri pencereye kopyalar (karsilastirma icin). Sonuc yoksa nil. }
+    function SonucuAyriPencereyeAl: TForm;
+    { Kolonun kutusuna Deger hucresine esit kosulu yazip filtreler. Filtre satiri yoksa False. }
+    function DegereGoreSuz(const AlanAdi: string): Boolean;
     { Editordeki yaziyi (secim varsa secimi) duzenler: Bicimle dugmesi ve Ctrl+Shift+F. }
     procedure Bicimle;
     { Bul ve degistir penceresini bu sekmenin editoru icin acar (Ctrl+F / Ctrl+H ile ayni). }
@@ -173,6 +189,12 @@ begin
   FEditor := TSqlEditor.Create(pnlEditor);
   FGrid := TSonucGrid.Create(gridSonuc);
   FGrid.MenuEkle(pmSonuc);
+  FMiDegereSuz := TMenuItem.Create(Self);
+  FMiDegereSuz.OnClick := DegereSuzClick;
+  pmSonuc.Items.Insert(0, FMiDegereSuz);
+  FMiPencere := TMenuItem.Create(Self);
+  FMiPencere.OnClick := PencereClick;
+  pmSonuc.Items.Add(FMiPencere);
   FSatir := TFiltreSatiri.Create(gridSonuc, FiltreSatiriDegisti);
   FSatir.OnOneri := FiltreOnerisiIste;
   FEditor.KolonGetirici := KolonlariGetir;
@@ -530,6 +552,7 @@ begin
   FMenuAlan := '';
   FOzetAlan := '';
   FToplamAlan := '';
+  FSuzAlan := '';
   FGrid.MenuHazirla;
   Veri := dsSonuc.DataSet;
   SonucVar := (Veri <> nil) and Veri.Active and not Veri.IsEmpty;
@@ -542,6 +565,8 @@ begin
       Veri.MoveBy(Koordinat.Y - TSorguGridErisim(gridSonuc).Row);
       gridSonuc.SelectedIndex := Koordinat.X - 1;
     end;
+    if (Koordinat.Y > 0) and (FTemelSql <> '') and FiltreyeUygunMu(gridSonuc.Columns[Koordinat.X - 1].Field) then
+      FSuzAlan := gridSonuc.Columns[Koordinat.X - 1].FieldName;
     if InListesineUygunMu(gridSonuc.Columns[Koordinat.X - 1].Field) then
       FMenuAlan := gridSonuc.Columns[Koordinat.X - 1].FieldName;
     if (Koordinat.Y > 0) and (gridSonuc.SelectedRows.Count > 1) and
@@ -551,6 +576,10 @@ begin
     if (Koordinat.Y = 0) and (FTemelSql <> '') and FiltreyeUygunMu(gridSonuc.Columns[Koordinat.X - 1].Field) then
       FOzetAlan := gridSonuc.Columns[Koordinat.X - 1].FieldName;
   end;
+  FMiDegereSuz.Caption := T('MENU_DEGERE_SUZ');
+  FMiDegereSuz.Visible := FSuzAlan <> '';
+  FMiPencere.Caption := T('MENU_SONUC_PENCERE');
+  FMiPencere.Enabled := SonucVar;
   miOzet.Caption := T('OZET_MENU');
   miOzet.Visible := FOzetAlan <> '';
   miDagilim.Caption := T('DAGILIM_MENU');
@@ -640,6 +669,70 @@ begin
 end;
 
 { Kolon ozeti: hesap sunucuda, calistirilan SELECT'in tum satirlarinda (filtre satiri uygulanir). Yalniz okur. }
+function TSorguSekme.DegereGoreSuz(const AlanAdi: string): Boolean;
+var
+  Alan: TField;
+  Yazi: string;
+begin
+  Result := False;
+  if (FTemelSql = '') or (dsSonuc.DataSet = nil) then
+    Exit;
+  Alan := dsSonuc.DataSet.FindField(AlanAdi);
+  if (Alan = nil) or not FiltreyeUygunMu(Alan) then
+    Exit;
+  if Alan.IsNull then
+    Yazi := '-'
+  else
+  begin
+    Yazi := DegerYazisi(Alan);
+    { Filtre kutusu tirnaksiz deger ister. }
+    if (Length(Yazi) >= 2) and (Yazi[1] = '''') then
+      Yazi := StringReplace(Copy(Yazi, 2, Length(Yazi) - 2), '''''', '''', [rfReplaceAll]);
+    Yazi := '=' + Yazi;
+  end;
+  if (Pos(#10, Yazi) > 0) or not FSatir.DegerYaz(AlanAdi, Yazi) then
+    Exit;
+  FiltreSatiriDegisti(Self);
+  Result := True;
+end;
+
+procedure TSorguSekme.DegereSuzClick(Sender: TObject);
+begin
+  if not DegereGoreSuz(FSuzAlan) then
+    MesajYaz(T('MSG_SUZULEMEDI'));
+end;
+
+function TSorguSekme.SonucuAyriPencereyeAl: TForm;
+begin
+  Result := SonucPenceresiAc(dsSonuc.DataSet,
+    Baslik + '  -  ' + FormatDateTime('hh:nn:ss', Now) + '  -  ' + SonSatir);
+end;
+
+procedure TSorguSekme.PencereClick(Sender: TObject);
+begin
+  SonucuAyriPencereyeAl;
+end;
+
+procedure TSorguSekme.SonucuGizleGoster;
+begin
+  if pnlSonuc.Visible then
+  begin
+    FEditorBoyu := pnlEditor.Height;
+    pnlSonuc.Visible := False;
+    Bolucu.Visible := False;
+    pnlEditor.Align := alClient;
+    EditoreOdaklan;
+  end
+  else
+  begin
+    pnlEditor.Align := alTop;
+    pnlEditor.Height := FEditorBoyu;
+    Bolucu.Visible := True;
+    pnlSonuc.Visible := True;
+    Bolucu.Top := pnlEditor.Height;
+  end;
+end;
+
 procedure TSorguSekme.miOzetClick(Sender: TObject);
 var
   Bag: TAcikBaglanti;
@@ -745,8 +838,40 @@ begin
 end;
 
 procedure TSorguSekme.HataYaz(Hata: Exception);
+var
+  Bag: TAcikBaglanti;
 begin
   MesajYaz(HataMetniniCevir(Hata) + sLineBreak + T('AYRINTI') + ': ' + Hata.Message);
+  Bag := FbAcikBaglanti(BaglantiAd);
+  { Kopma hatadan da anlasilir: baglanti Ping ile hala acik gorunebiliyor (oturum sunucuda sonlandirilinca). }
+  if (Bag <> nil) and ((HataMetniniCevir(Hata) = T('ERR_KOPTU')) or not Bag.Baglanti.Ping) then
+    FKoptu := True;
+end;
+
+{ Baglanti kopmussa sorar; evet denirse ayni baglanti yeniden acilir. Komut kendiliginden tekrar calistirilmaz. }
+procedure TSorguSekme.YenidenBaglanSor;
+var
+  Bag: TAcikBaglanti;
+begin
+  if not FKoptu then
+    Exit;
+  FKoptu := False;
+  Bag := FbAcikBaglanti(BaglantiAd);
+  if (Bag = nil) or not OnayIste(TF('ONAY_YENIDEN_BAGLAN', [BaglantiAd])) then
+    Exit;
+  { Eski sonuc ve elle islem kopan baglantiya aittir: birakilir. }
+  SonucuBirak;
+  FreeAndNil(FIslem);
+  FIslemdeYapi := False;
+  try
+    FbYenidenBaglan(Bag);
+    MesajYaz(TF('MSG_YENIDEN_BAGLANDI', [BaglantiAd]));
+  except
+    on E: Exception do
+      MesajYaz(HataMetniniCevir(E) + sLineBreak + T('AYRINTI') + ': ' + E.Message);
+  end;
+  if Assigned(OnDurum) then
+    OnDurum(Self);
 end;
 
 { Tek komut: kullanici onayi (tehlikeliyse). Birden fazla: tek onay penceresi, tehlikeli
@@ -972,6 +1097,7 @@ var
   ParamOzet: string;
   Baslangic: UInt64;
 begin
+  FKoptu := False;
   Komutlar := KomutlaraBol(Metin);
   if Length(Komutlar) = 0 then
   begin
@@ -1001,6 +1127,9 @@ begin
     { Gecmis dosyasi yazilamazsa sorgu yine calisir. }
   end;
   SonucuBirak;
+  { Sonuc alani gizliyken (Ctrl+R) calistirilirsa geri acilir. }
+  if not pnlSonuc.Visible then
+    SonucuGizleGoster;
   Baslangic := GetTickCount64;
   if (Length(Komutlar) = 1) and (KomutTuruBul(Komutlar[0]) = ktNormal) then
     TekKomutCalistir(Bag, Komutlar[0])
@@ -1010,6 +1139,7 @@ begin
   { Parametreli komutun calisan (degerli) hali sonuc mesajinin altinda gorunur (hata olunca da). }
   if ParamOzet <> '' then
     MesajYaz(memMesaj.Text + sLineBreak + ParamOzet);
+  YenidenBaglanSor;
 end;
 
 { Index oner dugmesi: tek komutun planina bakar, index'siz taranan buyuk tablolar icin CREATE INDEX onerir (pencere). }

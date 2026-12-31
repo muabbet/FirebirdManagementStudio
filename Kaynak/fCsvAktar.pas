@@ -122,16 +122,19 @@ begin
 end;
 
 procedure TfrmCsvAktar.btnSecClick(Sender: TObject);
+const
+  UZANTILAR: array[1..3] of string = ('.csv', '.json', '.html');
+var
+  Uzanti: string;
 begin
   dlgKaydet.FileName := edtDosya.Text;
   if dlgKaydet.Execute then
   begin
     edtDosya.Text := dlgKaydet.FileName;
-    { Filtreden JSON secildiyse (adi .csv kalmissa) uzanti .json olur; CSV secildiyse tersi. }
-    if (dlgKaydet.FilterIndex = 2) and SameText(ExtractFileExt(edtDosya.Text), '.csv') then
-      edtDosya.Text := ChangeFileExt(edtDosya.Text, '.json')
-    else if (dlgKaydet.FilterIndex = 1) and SameText(ExtractFileExt(edtDosya.Text), '.json') then
-      edtDosya.Text := ChangeFileExt(edtDosya.Text, '.csv');
+    { Uzanti (.csv, .json, .html) secilen filtreye uyar; baska bir uzanti yazildiysa dokunulmaz. }
+    Uzanti := LowerCase(ExtractFileExt(edtDosya.Text));
+    if (dlgKaydet.FilterIndex in [1..3]) and ((Uzanti = '.csv') or (Uzanti = '.json') or (Uzanti = '.html')) then
+      edtDosya.Text := ChangeFileExt(edtDosya.Text, UZANTILAR[dlgKaydet.FilterIndex]);
   end;
 end;
 
@@ -236,7 +239,7 @@ var
   Uyarilar: TStringList;
   Saat: TStopwatch;
   SatirSayisi: Int64;
-  Tamam, JsonMu: Boolean;
+  Tamam, JsonMu, HtmlMi: Boolean;
 begin
   if chkInsert.Checked then
   begin
@@ -255,6 +258,7 @@ begin
   { Dosya adi .json ile bitiyorsa JSON yazilir (BOM'suz UTF-8); yoksa CSV: UTF-8 BOM'lu, Excel cift tiklayinca
     Turkce karakterleri dogru okur. }
   JsonMu := SameText(ExtractFileExt(Dosya), '.json');
+  HtmlMi := SameText(ExtractFileExt(Dosya), '.html');
   Kodlama := TUTF8Encoding.Create(not JsonMu);
   try
     CalisiyorAyarla(True);
@@ -265,6 +269,8 @@ begin
         try
           if JsonMu then
             Tamam := JsonAktar(FBag, FSql, Yazici, Uyarilar, Ilerle, SatirSayisi)
+          else if HtmlMi then
+            Tamam := HtmlAktar(FBag, FSql, Yazici, Uyarilar, Ilerle, SatirSayisi)
           else
             Tamam := CsvAktar(FBag, FSql, Yazici, WindowsCsvSecenekleri, Uyarilar, Ilerle, SatirSayisi);
         finally

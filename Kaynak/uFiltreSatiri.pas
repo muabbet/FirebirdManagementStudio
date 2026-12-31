@@ -70,6 +70,8 @@ type
     { HaricAlan doluysa o kolonun kutusu katilmaz (o kolon icin oneri toplarken kendi filtresi sayilmasin). }
     function Kosul(out Hata: string; const HaricAlan: string = ''): string;
     procedure Temizle;
+    { Kolonun kutusuna yazar (filtreyi uygulamaz; cagiran uygular). Kolonun kutusu yoksa False. }
+    function DegerYaz(const AlanAdi, Yazi: string): Boolean;
     { Dil degisince kutu ipuclari (hata ipuclari dahil) yeni dilde yazilir. }
     procedure YazilariYenile;
     function Dolu: Boolean;
@@ -313,6 +315,22 @@ procedure TFiltreSatiri.YerlestirmeZamani(Sender: TObject);
 begin
   if FGrid.Showing then
     Yerlestir;
+end;
+
+function TFiltreSatiri.DegerYaz(const AlanAdi, Yazi: string): Boolean;
+var
+  i: Integer;
+begin
+  i := FAlanAdlari.IndexOf(AlanAdi);
+  Result := (i >= 0) and (i < FKutular.Count);
+  if not Result then
+    Exit;
+  FYukleniyor := True;
+  try
+    FKutular[i].Text := Yazi;
+  finally
+    FYukleniyor := False;
+  end;
 end;
 
 procedure TFiltreSatiri.YazisiDegisti(Sender: TObject);

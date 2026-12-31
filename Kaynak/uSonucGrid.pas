@@ -36,6 +36,12 @@ type
     FDuzenleme: Boolean;
     FMiMarkdown, FMiKolonaGit, FMiKaydaGit, FMiCsv, FMiBul: TMenuItem;
     FAranan: string;
+    FMiGizle, FMiGoster: TMenuItem;
+    { Sag tik menusu acildiginda farenin ustundeki kolon (yoksa nil). }
+    FMenuSutunu: TColumn;
+    procedure GizleTik(Sender: TObject);
+    procedure GosterTik(Sender: TObject);
+    function GorunenSutunlar: TArray<TColumn>;
     procedure MarkdownTik(Sender: TObject);
     procedure KolonaGitTik(Sender: TObject);
     procedure KaydaGitTik(Sender: TObject);
@@ -57,6 +63,12 @@ type
     procedure MenuEkle(Menu: TPopupMenu);
     { Menu acilirken: yazilar secili dilde, veri yoksa pasif. }
     procedure MenuHazirla;
+    { Kendi menusu olmayan pencereler icin OnPopup olayi: MenuHazirla'yi cagirir. }
+    procedure MenuAcilirken(Sender: TObject);
+    { Kolonu gizler (son gorunen kolon gizlenmez). Gizli kolon kopyalamalara girmez; yeni sonucta geri gelir. }
+    function KolonuGizle(Sutun: TColumn): Boolean;
+    { Gizlenen kolonlarin hepsini geri getirir; geri gelen sayisini doner. }
+    function GizliKolonlariGoster: Integer;
     { Secili satirlar (secim yoksa yuklenmis hepsi) Markdown tablosu olarak panoya; satir sayisi doner. }
     function MarkdownKopyala: Integer;
     { Adinda Yazi gecen sonraki kolona gecer (sonda basa doner). Bulunamazsa False. }
@@ -238,6 +250,8 @@ begin
   FSiraAlan := SiraAlan;
   FAzalan := Azalan;
   FGrid.Columns.State := csDefault;
+  { Onceki sonucta gizlenen kolonlar yeni sonuca tasinmaz. }
+  GizliKolonlariGoster;
   BasliklariYaz;
   KolonGenisliginiAyarla;
 end;
@@ -474,11 +488,13 @@ end;
 
 procedure TSonucGrid.SecimiKopyala(Basliklarla: Boolean);
 var
+  Sutunlar: TArray<TColumn>;
   Veri: TDataSet;
   Yer: TBookmark;
   Metin, Satir: string;
   i, j: Integer;
 begin
+  Sutunlar := GorunenSutunlar;
   if (FGrid.DataSource = nil) or (FGrid.DataSource.DataSet = nil) or
     not FGrid.DataSource.DataSet.Active then
     Exit;
@@ -494,11 +510,11 @@ begin
   begin
     if Basliklarla then
     begin
-      for j := 0 to FGrid.Columns.Count - 1 do
+      for j := 0 to Length(Sutunlar) - 1 do
       begin
         if j > 0 then
           Metin := Metin + #9;
-        Metin := Metin + FGrid.Columns[j].FieldName;
+        Metin := Metin + Sutunlar[j].FieldName;
       end;
       Metin := Metin + #13#10;
     end;
@@ -509,11 +525,11 @@ begin
       begin
         Veri.GotoBookmark(FGrid.SelectedRows[i]);
         Satir := '';
-        for j := 0 to FGrid.Columns.Count - 1 do
+        for j := 0 to Length(Sutunlar) - 1 do
         begin
           if j > 0 then
             Satir := Satir + #9;
-          Satir := Satir + KopyaMetni(FGrid.Columns[j].Field);
+          Satir := Satir + KopyaMetni(Sutunlar[j].Field);
         end;
         Metin := Metin + Satir + #13#10;
       end;
@@ -528,12 +544,14 @@ end;
 
 function TSonucGrid.TumunuKopyala(Basliklarla: Boolean): Integer;
 var
+  Sutunlar: TArray<TColumn>;
   Veri: TDataSet;
   Yer: TBookmark;
   Metin, Satir: string;
   j: Integer;
   EskiKip: TFDFetchMode;
 begin
+  Sutunlar := GorunenSutunlar;
   Result := 0;
   if (FGrid.DataSource = nil) or (FGrid.DataSource.DataSet = nil) or
     not FGrid.DataSource.DataSet.Active then
@@ -542,11 +560,11 @@ begin
   Metin := '';
   if Basliklarla then
   begin
-    for j := 0 to FGrid.Columns.Count - 1 do
+    for j := 0 to Length(Sutunlar) - 1 do
     begin
       if j > 0 then
         Metin := Metin + #9;
-      Metin := Metin + FGrid.Columns[j].FieldName;
+      Metin := Metin + Sutunlar[j].FieldName;
     end;
     Metin := Metin + #13#10;
   end;
@@ -564,11 +582,11 @@ begin
     while not Veri.Eof do
     begin
       Satir := '';
-      for j := 0 to FGrid.Columns.Count - 1 do
+      for j := 0 to Length(Sutunlar) - 1 do
       begin
         if j > 0 then
           Satir := Satir + #9;
-        Satir := Satir + KopyaMetni(FGrid.Columns[j].Field);
+        Satir := Satir + KopyaMetni(Sutunlar[j].Field);
       end;
       Metin := Metin + Satir + #13#10;
       Inc(Result);
@@ -602,6 +620,64 @@ begin
   FMiKaydaGit := Ekle(KaydaGitTik);
   FMiCsv := Ekle(CsvTik);
   FMiBul := Ekle(BulTik);
+  FMiGizle := Ekle(GizleTik);
+  FMiGoster := Ekle(GosterTik);
+end;
+
+function TSonucGrid.GorunenSutunlar: TArray<TColumn>;
+var
+  i: Integer;
+begin
+  Result := nil;
+  for i := 0 to FGrid.Columns.Count - 1 do
+    if FGrid.Columns[i].Visible then
+      Result := Result + [FGrid.Columns[i]];
+end;
+
+function TSonucGrid.KolonuGizle(Sutun: TColumn): Boolean;
+var
+  i: Integer;
+begin
+  Result := (Sutun <> nil) and Sutun.Visible and (Length(GorunenSutunlar) > 1);
+  if not Result then
+    Exit;
+  { Aktif hucre gizlenen kolonda kalmasin. }
+  if FGrid.SelectedIndex = Sutun.Index then
+    for i := 0 to FGrid.Columns.Count - 1 do
+      if FGrid.Columns[i].Visible and (i <> Sutun.Index) then
+      begin
+        FGrid.SelectedIndex := i;
+        Break;
+      end;
+  Sutun.Visible := False;
+end;
+
+function TSonucGrid.GizliKolonlariGoster: Integer;
+var
+  i: Integer;
+begin
+  Result := 0;
+  for i := 0 to FGrid.Columns.Count - 1 do
+    if not FGrid.Columns[i].Visible then
+    begin
+      FGrid.Columns[i].Visible := True;
+      Inc(Result);
+    end;
+end;
+
+procedure TSonucGrid.GizleTik(Sender: TObject);
+begin
+  KolonuGizle(FMenuSutunu);
+end;
+
+procedure TSonucGrid.GosterTik(Sender: TObject);
+begin
+  GizliKolonlariGoster;
+end;
+
+procedure TSonucGrid.MenuAcilirken(Sender: TObject);
+begin
+  MenuHazirla;
 end;
 
 procedure TSonucGrid.CsvTik(Sender: TObject);
@@ -623,6 +699,7 @@ end;
 
 function TSonucGrid.CsvKopyala: Integer;
 var
+  Sutunlar: TArray<TColumn>;
   Veri: TDataSet;
   Yer: TBookmark;
   Metin: TStringBuilder;
@@ -636,9 +713,9 @@ var
     Alan: TField;
     Deger: string;
   begin
-    for k := 0 to FGrid.Columns.Count - 1 do
+    for k := 0 to Length(Sutunlar) - 1 do
     begin
-      Alan := FGrid.Columns[k].Field;
+      Alan := Sutunlar[k].Field;
       Deger := '';
       if (Alan <> nil) and not Alan.IsNull then
         if Alan.IsBlob and not MemoMu(Alan) then
@@ -654,6 +731,7 @@ var
   end;
 
 begin
+  Sutunlar := GorunenSutunlar;
   Result := 0;
   if (FGrid.DataSource = nil) or (FGrid.DataSource.DataSet = nil) or not FGrid.DataSource.DataSet.Active then
     Exit;
@@ -661,11 +739,11 @@ begin
   Ayrac := FormatSettings.ListSeparator;
   Metin := TStringBuilder.Create;
   try
-    for j := 0 to FGrid.Columns.Count - 1 do
+    for j := 0 to Length(Sutunlar) - 1 do
     begin
       if j > 0 then
         Metin.Append(Ayrac);
-      Metin.Append(CsvAlani(FGrid.Columns[j].FieldName, Ayrac));
+      Metin.Append(CsvAlani(Sutunlar[j].FieldName, Ayrac));
     end;
     Metin.Append(#13#10);
     EskiKip := fmAll;
@@ -802,6 +880,9 @@ end;
 procedure TSonucGrid.MenuHazirla;
 var
   Var_: Boolean;
+  Nokta: TPoint;
+  Koordinat: TGridCoord;
+  Sira: Integer;
 begin
   if FMiMarkdown = nil then
     Exit;
@@ -817,6 +898,16 @@ begin
   FMiBul.Caption := T('MENU_SONUCTA_BUL');
   FMiCsv.Enabled := Var_;
   FMiBul.Enabled := Var_;
+  FMenuSutunu := nil;
+  Nokta := FGrid.ScreenToClient(Mouse.CursorPos);
+  Koordinat := TGridErisim(FGrid).MouseCoord(Nokta.X, Nokta.Y);
+  Sira := Koordinat.X - Ord(dgIndicator in FGrid.Options);
+  if (Sira >= 0) and (Sira < FGrid.Columns.Count) and PtInRect(FGrid.ClientRect, Nokta) then
+    FMenuSutunu := FGrid.Columns[Sira];
+  FMiGizle.Caption := T('MENU_KOLON_GIZLE');
+  FMiGoster.Caption := T('MENU_KOLON_GOSTER');
+  FMiGizle.Enabled := (FMenuSutunu <> nil) and (Length(GorunenSutunlar) > 1);
+  FMiGoster.Visible := Length(GorunenSutunlar) < FGrid.Columns.Count;
 end;
 
 { Markdown hucresi: satir sonlari bosluk, | kacisli. }
@@ -831,6 +922,7 @@ end;
 
 function TSonucGrid.MarkdownKopyala: Integer;
 var
+  Sutunlar: TArray<TColumn>;
   Veri: TDataSet;
   Yer: TBookmark;
   Metin: TStringBuilder;
@@ -844,9 +936,9 @@ var
     Deger: string;
   begin
     Metin.Append('|');
-    for k := 0 to FGrid.Columns.Count - 1 do
+    for k := 0 to Length(Sutunlar) - 1 do
     begin
-      Alan := FGrid.Columns[k].Field;
+      Alan := Sutunlar[k].Field;
       Deger := '';
       if (Alan <> nil) and not Alan.IsNull then
         if Alan.IsBlob and not MemoMu(Alan) then
@@ -860,6 +952,7 @@ var
   end;
 
 begin
+  Sutunlar := GorunenSutunlar;
   Result := 0;
   if (FGrid.DataSource = nil) or (FGrid.DataSource.DataSet = nil) or not FGrid.DataSource.DataSet.Active then
     Exit;
@@ -867,10 +960,10 @@ begin
   Metin := TStringBuilder.Create;
   try
     Metin.Append('|');
-    for j := 0 to FGrid.Columns.Count - 1 do
-      Metin.Append(' ').Append(MarkdownHucre(FGrid.Columns[j].FieldName)).Append(' |');
+    for j := 0 to Length(Sutunlar) - 1 do
+      Metin.Append(' ').Append(MarkdownHucre(Sutunlar[j].FieldName)).Append(' |');
     Metin.Append(#13#10).Append('|');
-    for j := 0 to FGrid.Columns.Count - 1 do
+    for j := 0 to Length(Sutunlar) - 1 do
       Metin.Append(' --- |');
     Metin.Append(#13#10);
     { Yalniz yuklenmis satirlar: dolasirken sunucudan yeni satir cekilmesin. }
@@ -1092,12 +1185,14 @@ end;
 
 function TSonucGrid.TumunuJsonKopyala: Integer;
 var
+  Sutunlar: TArray<TColumn>;
   Veri: TDataSet;
   Yer: TBookmark;
   Metin, Satir: string;
   j: Integer;
   EskiKip: TFDFetchMode;
 begin
+  Sutunlar := GorunenSutunlar;
   Result := 0;
   if (FGrid.DataSource = nil) or (FGrid.DataSource.DataSet = nil) or
     not FGrid.DataSource.DataSet.Active then
@@ -1117,13 +1212,13 @@ begin
     while not Veri.Eof do
     begin
       Satir := '';
-      for j := 0 to FGrid.Columns.Count - 1 do
+      for j := 0 to Length(Sutunlar) - 1 do
       begin
-        if FGrid.Columns[j].Field = nil then
+        if Sutunlar[j].Field = nil then
           Continue;
         if Satir <> '' then
           Satir := Satir + ', ';
-        Satir := Satir + JsonYazisi(FGrid.Columns[j].FieldName) + ': ' + JsonAlanDegeri(FGrid.Columns[j].Field);
+        Satir := Satir + JsonYazisi(Sutunlar[j].FieldName) + ': ' + JsonAlanDegeri(Sutunlar[j].Field);
       end;
       if Result > 0 then
         Metin := Metin + ',' + sLineBreak;
@@ -1233,6 +1328,7 @@ end;
 
 function TSonucGrid.SecimiInsertKopyala(const Tablo: string; Atlanacak: TStrings; out AtlananIkili: string): Integer;
 var
+  Sutunlar: TArray<TColumn>;
   Veri: TDataSet;
   Yer: TBookmark;
   Alanlar: TList<TField>;
@@ -1255,6 +1351,7 @@ var
   end;
 
 begin
+  Sutunlar := GorunenSutunlar;
   Result := 0;
   AtlananIkili := '';
   if (FGrid.DataSource = nil) or (FGrid.DataSource.DataSet = nil) or
@@ -1264,9 +1361,9 @@ begin
   Alanlar := TList<TField>.Create;
   try
     { Kolonlar gridde gorunen sirayla; hesaplanan/GENERATED ALWAYS (Atlanacak) ve ikili BLOB yazilmaz. }
-    for i := 0 to FGrid.Columns.Count - 1 do
+    for i := 0 to Length(Sutunlar) - 1 do
     begin
-      Alan := FGrid.Columns[i].Field;
+      Alan := Sutunlar[i].Field;
       if (Alan = nil) or (Alan.FieldKind <> fkData) or (Atlanacak.IndexOf(Alan.FieldName) >= 0) then
         Continue;
       if AlanIkiliMi(Alan) then

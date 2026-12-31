@@ -34,6 +34,8 @@ type
     btnAlgila: TButton;
     btnSina: TButton;
     chkCanli: TCheckBox;
+    lblRenk: TLabel;
+    cmbRenk: TComboBox;
     chkGoster: TCheckBox;
     chkSifreKaydet: TCheckBox;
     pnlHata: TPanel;
@@ -135,6 +137,9 @@ begin
 end;
 
 procedure TfrmBaglanti.YazilariYenile;
+var
+  i: Integer;
+  Anahtar: string;
 begin
   Caption := T('BAGLANTI_BASLIK');
   lblAd.Caption := T('LBL_BAGLANTI_AD');
@@ -149,6 +154,14 @@ begin
   btnAlgila.Caption := T('BTN_KARAKTER_ALGILA');
   btnSina.Caption := T('BTN_SINA');
   chkCanli.Caption := T('CHK_CANLI');
+  lblRenk.Caption := T('LBL_RENK');
+  i := cmbRenk.ItemIndex;
+  cmbRenk.Items.Clear;
+  for Anahtar in RENK_ANAHTARLARI do
+    cmbRenk.Items.Add(T(Anahtar));
+  if i < 0 then
+    i := 0;
+  cmbRenk.ItemIndex := i;
   chkGoster.Caption := T('CHK_SIFRE_GOSTER');
   btnSunucular.Caption := T('BTN_SUNUCULAR');
   btnBaglan.Caption := T('BTN_BAGLAN');
@@ -188,6 +201,7 @@ begin
   cmbKarakter.Text := VARSAYILAN_KARAKTER_SETI;
   chkSifreKaydet.Checked := False;
   chkCanli.Checked := False;
+  cmbRenk.ItemIndex := 0;
   HatayiGizle;
 end;
 
@@ -241,6 +255,10 @@ begin
   cmbKarakter.Text := Tanim.KarakterSeti;
   chkSifreKaydet.Checked := Tanim.SifreyiKaydet;
   chkCanli.Checked := Tanim.Canli;
+  if (Tanim.Renk >= 0) and (Tanim.Renk < cmbRenk.Items.Count) then
+    cmbRenk.ItemIndex := Tanim.Renk
+  else
+    cmbRenk.ItemIndex := 0;
   HatayiGizle;
 end;
 
@@ -269,6 +287,8 @@ begin
   Tanim.KarakterSeti := Trim(cmbKarakter.Text);
   Tanim.SifreyiKaydet := chkSifreKaydet.Checked;
   Tanim.Canli := chkCanli.Checked;
+  if cmbRenk.ItemIndex > 0 then
+    Tanim.Renk := cmbRenk.ItemIndex;
   Tanim.Ad := Trim(edtAd.Text);
   if Tanim.Ad = '' then
     Tanim.Ad := Tanim.Sunucu + ' - ' + ExtractFileName(StringReplace(Tanim.VeritabaniYolu, '/', '\', [rfReplaceAll]));

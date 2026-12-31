@@ -127,6 +127,7 @@ object frmAna: TfrmAna
       OnMouseDown = tvNesnelerMouseDown
       OnMouseMove = tvNesnelerMouseMove
       OnKeyDown = tvNesnelerKeyDown
+      OnExpanding = tvNesnelerExpanding
     end
   end
   object bolSol: TSplitter

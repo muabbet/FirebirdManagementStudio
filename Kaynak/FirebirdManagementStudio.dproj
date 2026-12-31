@@ -103,6 +103,8 @@
         <DCCReference Include="uSonDosya.pas"/>
         <DCCReference Include="fBekle.pas"/>
         <DCCReference Include="fKisayollar.pas"/>
+        <DCCReference Include="fHizliAc.pas"/>
+        <DCCReference Include="fSonucPencere.pas"/>
         <DCCReference Include="uEditor.pas"/>
         <DCCReference Include="uDDL.pas"/>
         <DCCReference Include="uAktar.pas"/>
