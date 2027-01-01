@@ -2,7 +2,7 @@ object frmBaglanti: TfrmBaglanti
   Left = 0
   Top = 0
   BorderStyle = bsDialog
-  ClientHeight = 540
+  ClientHeight = 568
   ClientWidth = 480
   Color = clBtnFace
   Font.Charset = DEFAULT_CHARSET
@@ -341,13 +341,13 @@ object frmBaglanti: TfrmBaglanti
     object chkCanli: TCheckBox
       Left = 12
       Top = 312
-      Width = 226
+      Width = 456
       Height = 21
       TabOrder = 11
     end
     object lblRenk: TLabel
       Left = 242
-      Top = 314
+      Top = 342
       Width = 94
       Height = 17
       Alignment = taRightJustify
@@ -355,7 +355,7 @@ object frmBaglanti: TfrmBaglanti
     end
     object cmbRenk: TComboBox
       Left = 344
-      Top = 310
+      Top = 338
       Width = 124
       Height = 25
       Style = csDropDownList

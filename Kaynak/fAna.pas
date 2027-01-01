@@ -4872,10 +4872,16 @@ end;
 procedure TfrmAna.TumSekmeleriKapat;
 var
   i: Integer;
+  Soru: string;
 begin
   if pcCalisma.PageCount = 0 then
     Exit;
-  if not OnayIste(T('SEKME_TUMU_SOR')) then
+  { Sabitlenmis sekme varsa soru bunu soyler. }
+  Soru := 'SEKME_TUMU_SOR';
+  for i := 0 to pcCalisma.PageCount - 1 do
+    if pcCalisma.Pages[i].Tag = 1 then
+      Soru := 'SEKME_TUMU_SOR_SABIT';
+  if not OnayIste(T(Soru)) then
     Exit;
   if not KaydedilmemisleriSor('') then
     Exit;

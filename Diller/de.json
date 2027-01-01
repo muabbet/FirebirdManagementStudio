@@ -12,6 +12,7 @@
   "MENU_TUM_SEKMELERI_KAPAT": "Alle Tabs schließen",
   "MSG_SEKME_YENILENDI": "Tab-Daten neu geladen.",
   "SEKME_TUMU_SOR": "Alle Tabs werden geschlossen. Nicht gespeicherter Abfragetext und Änderungen gehen verloren.\n\nFortfahren?",
+  "SEKME_TUMU_SOR_SABIT": "Alle nicht angehefteten Tabs werden geschlossen; angeheftete bleiben offen. Nicht gespeicherter Abfragetext und Änderungen gehen verloren.\n\nFortfahren?",
   "LISTE_SEKME": "Tabellen [%s]",
   "LISTE_ALANLAR": "Felder der Tabelle %s (%d)",
   "LISTE_SUTUN_TABLO": "Tabelle",

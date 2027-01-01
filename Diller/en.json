@@ -12,6 +12,7 @@
   "MENU_TUM_SEKMELERI_KAPAT": "Close all tabs",
   "MSG_SEKME_YENILENDI": "Tab data reloaded.",
   "SEKME_TUMU_SOR": "All tabs will be closed. Unsaved query text and edits will be lost.\n\nContinue?",
+  "SEKME_TUMU_SOR_SABIT": "All unpinned tabs will be closed; pinned tabs stay open. Unsaved query text and edits will be lost.\n\nContinue?",
   "LISTE_SEKME": "Tables [%s]",
   "LISTE_ALANLAR": "Fields of table %s (%d)",
   "LISTE_SUTUN_TABLO": "Table",

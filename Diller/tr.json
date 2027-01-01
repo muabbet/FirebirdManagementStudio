@@ -12,6 +12,7 @@
   "MENU_TUM_SEKMELERI_KAPAT": "Tüm sekmeleri kapat",
   "MSG_SEKME_YENILENDI": "Sekme verileri yeniden yüklendi.",
   "SEKME_TUMU_SOR": "Tüm sekmeler kapatılacak. Kaydedilmemiş sorgu metinleri ve düzenlemeler kaybolur.\n\nDevam edilsin mi?",
+  "SEKME_TUMU_SOR_SABIT": "Sabitlenmemiş tüm sekmeler kapatılacak; sabitlenenler açık kalır. Kaydedilmemiş sorgu metinleri ve düzenlemeler kaybolur.\n\nDevam edilsin mi?",
   "LISTE_SEKME": "Tablolar [%s]",
   "LISTE_ALANLAR": "%s tablosunun alanları (%d)",
   "LISTE_SUTUN_TABLO": "Tablo",
